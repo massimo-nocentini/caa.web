@@ -507,3 +507,11 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
   .print-root .cell-sym { color: #000; }
   .print-root .cell-word { color: #000; font-weight: 700; }
 }
+
+/* Settings → Salvataggio */
+.field.storage p { margin: 6px 0; }
+.storage-status { font-weight: 600; padding-left: 1.6em; position: relative; }
+.storage-status::before { position: absolute; left: 0; }
+.storage-status[data-state="persistent"]::before { content: "✓"; color: #2f9a48; }
+.storage-status[data-state="best-effort"]::before,
+.storage-status[data-state="unsupported"]::before { content: "!"; color: #c26a00; font-weight: 800; left: .35em; }

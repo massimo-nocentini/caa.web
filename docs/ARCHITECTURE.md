@@ -15,7 +15,8 @@ Widgit, ARASAAC, PCS or other sets). Grammar is visible on the symbols:
 | negation         | thick red diagonal bar over the symbol (top-right → bottom-left)        |
 | part of speech   | Fitzgerald-style coloured cell border/background (toggleable)           |
 
-No data ever leaves the device: notebooks live in `localStorage`, with JSON
+No data ever leaves the device: notebooks live in IndexedDB (`js/notebook/idb.js`: sync in-memory
+copy, write-through, localStorage mirror + migration, `navigator.storage.persist()`), with JSON
 export/import, A4 printing and read-aloud via the Web Speech API (`it-IT`).
 
 ## File layout (who owns what)
@@ -24,7 +25,8 @@ export/import, A4 printing and read-aloud via the Web Speech API (`it-IT`).
 index.html                  UI agent
 css/app.css                 UI agent (screen + @media print)
 js/main.js                  UI agent: bootstrap
-js/notebook/store.js        UI agent: model, localStorage, import/export, sample notebook
+js/notebook/store.js        UI agent: model, Storage-interface persistence, import/export, sample notebook
+js/notebook/idb.js          durable browser storage (IndexedDB + persistent-storage request)
 js/notebook/ui.js           UI agent: editor, symbol picker, toolbar, speech, print
 js/render/symbol.js         UI agent: renderSymbol() + grammar markers + POS colours
 js/grammar/it.js            grammar agent: Italian morphology + tokenizer + lexicon

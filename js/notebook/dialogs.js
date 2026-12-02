@@ -2,6 +2,7 @@
 import { openDialog, closeDialog } from './dom.js';
 import { icon } from './icons.js';
 import { POS_COLORS } from '../render/symbol.js';
+import { formatBytes } from './idb.js';
 
 let seq = 0;
 
@@ -153,6 +154,7 @@ export function settingsDialog(ctx, { onChange }) {
         ? h('button', { type: 'button', class: 'btn btn-small', onclick: () => speech.speak('Ciao! Questa è la mia voce.', { rate: store.current.settings.speechRate, voiceURI: store.current.settings.voice }) }, h('span', { html: icon('speaker') }), 'Prova la voce')
         : h('p', { class: 'hint', text: 'La lettura ad alta voce non è disponibile su questo dispositivo.' })),
   ];
+  body.push(storageSection(ctx));
   const onInput = e => {
     const t = e.target;
     if (!t.name) return;
@@ -166,6 +168,51 @@ export function settingsDialog(ctx, { onChange }) {
   dlg.addEventListener('change', onInput);
   dlg.addEventListener('input', e => { if (e.target.type === 'range') onInput(e); });
   return p;
+}
+
+const BACKEND_TEXT = {
+  indexeddb: 'I quaderni sono salvati in questo browser (IndexedDB), su questo dispositivo. Non vengono inviati a nessuno.',
+  localstorage: 'I quaderni sono salvati in questo browser (memoria locale), su questo dispositivo. Non vengono inviati a nessuno.',
+  memory: 'Questo browser non permette di salvare (forse è una finestra privata): esporta il quaderno prima di chiudere.',
+};
+const PROTECTION_TEXT = {
+  persistent: 'Protetti: il browser non li cancellerà da solo, nemmeno se lo spazio finisce.',
+  'best-effort': 'Non ancora protetti: se lo spazio sul dispositivo finisce, il browser potrebbe cancellarli.',
+  unsupported: 'Questo browser non permette di proteggere i dati: esporta spesso una copia dei quaderni.',
+};
+
+/** Settings section "Salvataggio": where notebooks live, protection status, space used. */
+function storageSection(ctx) {
+  const { h, store, protection } = ctx;
+  const status = h('p', { class: 'storage-status', role: 'status', 'aria-live': 'polite' });
+  const usage = h('p', { class: 'hint storage-usage' });
+  const btn = h('button', { type: 'button', class: 'btn btn-small', hidden: true, text: 'Proteggi i quaderni' });
+  const show = state => {
+    status.dataset.state = state;
+    status.textContent = PROTECTION_TEXT[state] || '';
+    btn.hidden = state !== 'best-effort';
+  };
+  const refresh = async () => {
+    if (!protection || store.backend === 'memory') return;
+    show(await protection.status());
+    const est = await protection.estimate();
+    usage.textContent = est && est.quota ? `Spazio usato: ${formatBytes(est.usage)} su ${formatBytes(est.quota)} disponibili.` : '';
+  };
+  btn.addEventListener('click', async () => {
+    btn.disabled = true;
+    const state = await protection.request();
+    btn.disabled = false;
+    show(state);
+    if (state !== 'persistent') {
+      status.textContent += ' Il browser per ora ha detto di no: aggiungi il quaderno alla schermata Home (su iPad: Condividi → Aggiungi a Home) oppure usalo più spesso, e intanto esporta una copia.';
+    }
+  });
+  refresh();
+  return h('fieldset', { class: 'field storage' },
+    h('legend', { text: 'Salvataggio' }),
+    h('p', { text: BACKEND_TEXT[store.backend] || BACKEND_TEXT.localstorage }),
+    status, btn, usage,
+    h('p', { class: 'hint', text: 'Consiglio: ogni tanto usa «Esporta» per tenere una copia del quaderno in un file.' }));
 }
 
 function rateLabel(r) {

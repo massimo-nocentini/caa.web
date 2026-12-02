@@ -5,6 +5,7 @@ import { Store } from './notebook/store.js';
 import { createApp } from './notebook/ui.js';
 import { createSpeech } from './notebook/speech.js';
 import { buildFallbackLexicon } from './notebook/fallback-lexicon.js';
+import { openDurableStorage, storageProtection } from './notebook/idb.js';
 
 const EMPTY_REGISTRY = { ALL: [], CATEGORIES: [], BY_ID: new Map() };
 
@@ -49,16 +50,45 @@ function registerServiceWorker(app) {
   });
 }
 
+/** Notebooks in IndexedDB when available (durable, large), else localStorage. */
+async function openStore() {
+  let store = null;
+  const storage = await openDurableStorage({
+    onError: e => store && store.storageError(e),
+    onCommit: () => store && store.storageOk(),
+  });
+  store = storage ? new Store({ storage }) : new Store();
+  return store;
+}
+
+/**
+ * Ask the browser to keep our data even when space runs low. Chrome/Edge decide
+ * silently, Firefox asks the user, Safari grants it to apps added to the Home
+ * screen. Asked once the user has written something, so the request (and any
+ * prompt) is tied to real work rather than to simply opening the page.
+ */
+async function protectOnFirstEdit(store, protection) {
+  if (!protection.supported || store.backend === 'memory') return;
+  if (await protection.status() === 'persistent') return;
+  const off = store.on((type, detail) => {
+    if (type !== 'change' || (detail && detail.type === 'open')) return;
+    off();
+    protection.request().catch(() => {});
+  });
+}
+
 async function boot() {
   const root = document.getElementById('app');
   let store = null;
   try {
     const { registry, ok: symbolsOk } = await loadRegistry();
     const { lexicon } = await loadLexicon(registry.ALL);
-    store = new Store();
+    store = await openStore();
     store.init();
+    const protection = storageProtection(navigator);
     const speech = createSpeech(window);
-    const app = createApp(root, { store, lexicon, registry, speech });
+    const app = createApp(root, { store, lexicon, registry, speech, protection });
+    protectOnFirstEdit(store, protection);
     if (!symbolsOk) app.toast('Non sono riuscito a caricare i simboli: le parole appariranno senza disegni.', { kind: 'warn', timeout: 9000 });
     if (!store.persistent) app.toast('Attenzione: questo browser non permette di salvare. Esporta il quaderno prima di chiudere.', { kind: 'warn', timeout: 12000 });
 

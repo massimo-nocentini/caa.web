@@ -93,7 +93,7 @@ function posStyle(doc) {
  * Mount the app into `root`.
  * deps: { store, lexicon, registry: {ALL, CATEGORIES, BY_ID}, speech }
  */
-export function createApp(root, { store, lexicon, registry, speech = null }) {
+export function createApp(root, { store, lexicon, registry, speech = null, protection = null }) {
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   const h = makeH(doc);
@@ -108,7 +108,7 @@ export function createApp(root, { store, lexicon, registry, speech = null }) {
   const pending = new Map(); // sid → timer (typing debounce)
 
   const ctx = {
-    doc, win, h, root, els, store, lexicon, registry, speech, state,
+    doc, win, h, root, els, store, lexicon, registry, speech, protection, state,
     byId: registry.BY_ID || new Map(),
     pageId: () => state.pageId,
     settings: () => store.current.settings,

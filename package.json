@@ -10,6 +10,7 @@
   },
   "devDependencies": {
     "@resvg/resvg-js": "^2.6.2",
+    "fake-indexeddb": "^6.2.8",
     "happy-dom": "^21.0.4"
   }
 }

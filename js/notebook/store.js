@@ -1,4 +1,5 @@
-// Notebook model + persistence (localStorage, prefix caa.v1.), JSON export/import
+// Notebook model + persistence (Storage interface: IndexedDB via idb.js in the
+// browser, else localStorage; keys prefixed caa.v1.), JSON export/import
 // and the sample notebook. No DOM access: storage and timers are injected so the
 // module runs unchanged in Node tests.
 
@@ -272,6 +273,8 @@ export class Store {
     const { s, persistent } = safeStorage(storage);
     this.storage = s;
     this.persistent = persistent;
+    /** 'indexeddb' | 'localstorage' | 'memory' */
+    this.backend = !persistent ? 'memory' : (s.kind || 'localstorage');
     this.debounceMs = debounceMs;
     this.now = now;
     this.setTimer = setTimer;
@@ -294,18 +297,27 @@ export class Store {
   writeJSON(key, value) {
     try {
       this.storage.setItem(key, JSON.stringify(value));
-      if (this.saveFailed) { this.saveFailed = false; this.emit('saved', { recovered: true }); }
+      // Async backends (IndexedDB) report success later through storageOk().
+      if (!this.storage.kind) this.storageOk();
       return true;
     } catch (e) {
-      // Report only the transition ok → failed, not every autosave attempt.
-      if (!this.saveFailed) {
-        this.saveFailed = true;
-        this.emit('error', isQuotaError(e)
-          ? 'Non riesco a salvare: la memoria del dispositivo è piena. Esporta il quaderno ed eliminane uno vecchio.'
-          : 'Non riesco a salvare il quaderno su questo dispositivo. Esportalo per non perdere il lavoro.');
-      }
+      this.storageError(e);
       return false;
     }
+  }
+
+  /** A write failed (synchronously here, or later from IndexedDB). Reported once per failure streak. */
+  storageError(e) {
+    if (this.saveFailed) return;
+    this.saveFailed = true;
+    this.emit('error', isQuotaError(e)
+      ? 'Non riesco a salvare: la memoria del dispositivo è piena. Esporta il quaderno ed eliminane uno vecchio.'
+      : 'Non riesco a salvare il quaderno su questo dispositivo. Esportalo per non perdere il lavoro.');
+  }
+
+  /** An asynchronous write committed: clear a previous failure. */
+  storageOk() {
+    if (this.saveFailed) { this.saveFailed = false; this.emit('saved', { recovered: true }); }
   }
 
   /** List of notebooks: [{id, title, child, updated}] newest first. */

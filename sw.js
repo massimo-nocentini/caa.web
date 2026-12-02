@@ -16,6 +16,7 @@ const CORE = [
   'icons/icon-512.png',
   'js/main.js',
   'js/notebook/store.js',
+  'js/notebook/idb.js',
   'js/notebook/ui.js',
   'js/notebook/cells.js',
   'js/notebook/strip.js',

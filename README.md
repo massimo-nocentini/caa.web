@@ -41,10 +41,16 @@ ARASAAC, PCS o altri insiemi di simboli).
 
 ## Privacy
 
-Pensato per un contesto sanitario: **nessun dato lascia il dispositivo**. I quaderni restano nel
-`localStorage` del browser; non ci sono server, account, statistiche, font o librerie esterne
-(una Content-Security-Policy blocca qualsiasi richiesta verso altri siti).
-Attenzione: cancellare i dati del browser cancella anche i quaderni — usate *Esporta* per una copia.
+Pensato per un contesto sanitario: **nessun dato lascia il dispositivo**. I quaderni sono salvati
+nel browser, in **IndexedDB** (con una copia di riserva nel `localStorage`); non ci sono server,
+account, statistiche, font o librerie esterne (una Content-Security-Policy blocca qualsiasi
+richiesta verso altri siti).
+
+Il quaderno chiede al browser di **proteggere i dati** (*persistent storage*), così non vengono
+cancellati quando lo spazio sul dispositivo finisce. Chrome ed Edge decidono da soli, Firefox lo
+chiede una volta, Safari su iPad/iPhone lo concede se il quaderno è aggiunto alla schermata Home.
+Lo stato si vede in *Impostazioni → Salvataggio*. Cancellare a mano i dati del browser cancella
+comunque anche i quaderni: usate *Esporta* per tenerne una copia.
 
 ## Usarlo
 
@@ -87,7 +93,7 @@ alternative, switch plural/tense/negation (the sentence is rewritten grammatical
 Features: multiple notebooks with pages, live symbol strips, symbol picker with search, read-aloud
 with word highlighting (Web Speech API, `it-IT`), full-screen *child mode* with a 2-second
 long-press exit, A4 printing, JSON export/import, offline support (service worker) and installable PWA.
-All data stays on the device (`localStorage`); no external requests.
+All data stays on the device (IndexedDB, mirrored to `localStorage`, with a `navigator.storage.persist()` request so the browser does not evict it); no external requests.
 
 Development: `npm install`, `npm test` (Node test runner; DOM tests use happy-dom),
 `npm run serve`. Symbols can be previewed without a browser with
