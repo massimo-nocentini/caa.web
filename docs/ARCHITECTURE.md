@@ -1,0 +1,183 @@
+# Quaderno CAA — architecture contract
+
+A static, build-free web app (HTML + ES modules + CSS) served from GitHub Pages
+through GitHub Actions. It is a simple **notebook editor of AAC (CAA) sentences**
+for children in hospital, in **Italian**. As you type a sentence, every word gets a
+hand-drawn **black & white line symbol** above it (in the style of
+SymWriter-like editors, but every drawing is original, never copied from
+Widgit, ARASAAC, PCS or other sets). Grammar is visible on the symbols:
+
+| feature          | marker drawn by `js/render/symbol.js`                                   |
+|------------------|--------------------------------------------------------------------------|
+| plural (nouns)   | two copies of the symbol, side by side, slightly overlapped and reduced |
+| past tense       | small arrow pointing **left** above the symbol (top-left corner)        |
+| future tense     | small arrow pointing **right** above the symbol (top-right corner)      |
+| negation         | thick red diagonal bar over the symbol (top-right → bottom-left)        |
+| part of speech   | Fitzgerald-style coloured cell border/background (toggleable)           |
+
+No data ever leaves the device: notebooks live in `localStorage`, with JSON
+export/import, A4 printing and read-aloud via the Web Speech API (`it-IT`).
+
+## File layout (who owns what)
+
+```
+index.html                  UI agent
+css/app.css                 UI agent (screen + @media print)
+js/main.js                  UI agent: bootstrap
+js/notebook/store.js        UI agent: model, localStorage, import/export, sample notebook
+js/notebook/ui.js           UI agent: editor, symbol picker, toolbar, speech, print
+js/render/symbol.js         UI agent: renderSymbol() + grammar markers + POS colours
+js/grammar/it.js            grammar agent: Italian morphology + tokenizer + lexicon
+js/symbols/base.js          shared (exists): wrapper attrs, escapeXml, POS list
+js/symbols/kit.js           kit agent: shared drawing helpers (people, faces, hands, arrows…)
+js/symbols/<category>.js    one symbol agent per category
+js/symbols/registry.js      shared (exists): imports all categories, validates, exports ALL
+tools/sheet.mjs             shared (exists): PNG contact sheets (pure Node, resvg)
+tests/*.test.mjs            node:test tests (grammar, registry, render, store, ui);
+                            integration.test.mjs = real registry + grammar + renderer + coverage;
+                            app.test.mjs = boots index.html + js/main.js in happy-dom
+                            run all with `npm test` (node --test "tests/**/*.test.mjs")
+.github/workflows/pages.yml UI agent: deploy to GitHub Pages
+```
+
+There is **no bundler and no runtime dependency**. `node_modules` holds dev-only
+tools (`@resvg/resvg-js` for contact sheets, `happy-dom` for DOM tests).
+Every module under `js/` must be importable both by the browser and by Node
+(`node --test`), so modules under `js/grammar`, `js/render`, `js/symbols`,
+`js/notebook/store.js` must NOT touch `window`/`document` at import time.
+
+## Symbol entry contract (`js/symbols/<category>.js`)
+
+Each category module does `export default [ ...entries ]`.
+
+```js
+{
+  id: 'mangiare',            // unique across ALL categories; [a-z0-9_]+ ; usually the lemma without accents/spaces
+  lemma: 'mangiare',         // Italian base form: infinitive / masculine singular / singular noun / multiword ok ('sedia a rotelle')
+  pos: 'verb',               // one of base.js POS: noun verb adj adv pronoun person prep art conj interj question number neg
+  category: 'verbs',         // the category file name (used by the symbol picker tabs)
+  svg: '<g>…</g>',           // INNER markup for viewBox 0 0 100 100, line art; see base.js conventions
+
+  // nouns / persons (pos 'noun' or 'person'):
+  gender: 'm' | 'f',         // required for nouns, persons, adjectives
+  plural: 'bambini',         // optional explicit plural (else regular rules); multiword lemmas MUST give it
+  invariable: true,          // optional: plural == singular (città, papà, tablet, flebo, re…)
+  feminine: 'bambina',       // optional: feminine form of a person noun (dottore→dottoressa) — same symbol
+  feminine_plural: 'bambine',// optional, else derived from `feminine`
+  countable: false,          // optional: mass nouns (acqua, latte) never get the plural marker
+
+  // adjectives:
+  // gender 'm' lemma ('stanco'); optional `forms: {ms:'stanco', fs:'stanca', mp:'stanchi', fp:'stanche'}` for irregular spelling
+
+  // verbs:
+  aux: 'avere' | 'essere',   // auxiliary for passato prossimo (default 'avere')
+  isc: true,                 // -ire verbs with -isc- (capire, pulire, finire, tossire, guarire, preferire, starnutire)
+  pp: 'preso',               // optional irregular past participle (grammar also has its own irregular table)
+  reflexive: true,           // optional: lavarsi-style; lemma stays 'lavare' + synonyms ['lavarsi']
+
+  synonyms: ['puntura'],     // optional extra lemmas (same pos, same inflection rules) that map to this symbol
+  tags: ['ospedale'],        // optional search keywords (no inflection)
+  noSymbol: false,           // optional: function words that render as text only by default
+}
+```
+
+Rules for drawers:
+* Keep drawings inside ~6..94 on both axes. Uniform stroke (inherited 3.5). No colour
+  (the app is black & white; only render.js adds red negation and POS tints).
+* Never put `<svg>`, `<title>`, `id=` attributes, `<style>`, `<script>`, `xlink`, `<text>` with
+  long words (single letters/digits/"?" are fine) inside symbols.
+* Draw **concepts a 4–10 year-old recognises**: simple, bold, few details, consistent figures.
+* Use `js/symbols/kit.js` helpers for people, faces, hands, arrows, so all categories look
+  like one family.
+
+## Grammar API (`js/grammar/it.js`)
+
+```js
+export function buildLexicon(entries) // → Lexicon (entries = registry ALL array)
+lexicon.analyze(text)                 // → Token[]  (fast; called on every keystroke)
+lexicon.lookup(word)                  // → Match[]  (single word, case-insensitive)
+lexicon.inflect(entry, features)      // → string   (surface form: e.g. bambino + {number:'pl'} → 'bambini';
+                                      //    mangiare + {tense:'past', person:1, number:'sg'} → 'ho mangiato')
+lexicon.search(query)                 // → entry[]  (picker search: prefix match on lemma/synonyms/forms/tags, accent-insensitive)
+
+Token = {
+  text: 'mangiato',          // exact slice of the input (multiword tokens: 'sedia a rotelle')
+  start, end,                // char offsets in input (text === input.slice(start, end))
+  kind: 'word' | 'number' | 'punct',
+  matches: Match[],          // best first; [] when unknown
+  role: null | 'aux' | 'article' | 'neg',  // aux of a compound tense / article / 'non'
+}
+Match = { entryId, lemma, pos, features }
+features = {
+  number: 'sg' | 'pl' | null,
+  gender: 'm' | 'f' | null,
+  person: 1 | 2 | 3 | null,
+  tense: 'pres' | 'past' | 'fut' | null,   // imperfetto + passato prossimo + passato remoto → 'past'
+  mood:  'ind' | 'inf' | 'imp' | 'ger' | 'part' | null,
+  negated: boolean,                        // set on the verb that follows 'non' (skipping clitics: non mi piace)
+}
+```
+
+Behaviour:
+* Tokenizer: Unicode letters incl. accents (àèéìòù), apostrophe elision splits
+  (`l'acqua` → `l'` + `acqua`, `dell'ospedale`, `c'è` → `c'` + `è`), numbers, punctuation.
+* Longest match first for multiword lemmas/forms (`sedia a rotelle`, `per favore`,
+  `mal di testa`, `fare male` incl. inflected `fa male`, `ho fame`→ keep as `ho`+`fame`).
+* Compound tenses: `ho mangiato`, `sono andata`, `mi sono lavato` → the auxiliary token gets
+  `role:'aux'` (rendered as text-only), the participle gets `tense:'past'` and the person of
+  the aux. `avere`/`essere` used alone stay normal verbs.
+* Articles (il lo la i gli le l' un uno una un') → `role:'article'`; articulated prepositions
+  (del, al, dal, nel, sul, col, della, alla, … dell', all', nell', sull') map to the base
+  preposition entry (di, a, da, in, su, con) when such an entry exists.
+* `non` → `role:'neg'`, and the next verb (skipping clitics mi ti si ci vi lo la li le ne gli
+  and auxiliaries) gets `features.negated = true`.
+* Full regular conjugation (-are/-ere/-ire/-isc-) for presente, imperfetto, passato remoto
+  (3rd person enough), futuro, condizionale (→ tense 'fut'? no: mark tense null, mood 'ind'),
+  imperativo, gerundio, participio (4 forms), infinitive + enclitics (`lavarsi`, `lavarmi`,
+  `dammi`, `aiutami`). Irregular table for at least: essere avere andare fare stare dare dire
+  venire volere potere dovere sapere bere uscire rimanere tenere piacere prendere mettere
+  vedere leggere scrivere piangere ridere chiudere aprire rompere correre cadere vivere
+  morire sedere togliere spegnere accendere tossire sentire dormire salire scendere cuocere.
+  Spelling rules: -care/-gare add h (giocherò, paghi), -ciare/-giare drop i (mangerò, mangi),
+  -iare (studi), nouns -co/-go/-ca/-ga/-io/-cia/-gia.
+* Lexicon is built once; analyze must be < 2 ms for a 15-word sentence.
+* `inflect(entry, features, word?)`: the optional `word` (form now in the sentence) keeps a
+  synonym and its capitalisation. `features.reflexive === false` makes a `reflexive` entry use
+  its own auxiliary ("lavo la macchina" → "ho lavato"); the UI passes it when no reflexive
+  clitic precedes the verb.
+* Twin verb entries sharing a lemma (verbs/`sentire` = hear, feelings/`sentirsi` = feel,
+  `reflexive: true`): the reflexive one wins after a clitic of the verb's own person
+  ("mi sento male"), the plain one otherwise (rule R14 in `it.js`).
+* Possessives (`mio tuo suo nostro`, people.js) are `pos: 'pronoun'` with `forms`, so they
+  agree like adjectives and are re-agreed by the popover's plural rewrite.
+
+## Render API (`js/render/symbol.js`)
+
+```js
+export const POS_COLORS                  // pos → {border, bg} Fitzgerald-like key
+export function renderSymbol(entry, features = {}, opts = {}) // → '<svg …>…</svg>' string
+// opts: { size = 100, posColor = false, markers = true, title = entry.lemma }
+// Applies plural (only pos noun/person, countable !== false, not invariable-by-meaning pronouns),
+// tense arrows (verbs), negation bar (any token with features.negated or entry.pos === 'neg' NOT
+// drawn twice). Output viewBox is wider than 100 (e.g. -12 -16 124 124) so markers sit outside.
+export function renderUnknown(text, opts) // placeholder for words with no symbol (dashed box)
+```
+
+Fitzgerald-like colour key (screen only, pale tints, B&W symbols stay black):
+person/pronoun yellow · verb green · noun orange · adj/adv blue · social/interj pink ·
+question purple · prep/art/conj grey-white · neg red.
+
+## Notebook model (`js/notebook/store.js`)
+
+```js
+Notebook = { version: 1, id, title, child: '', created, updated, pages: Page[], settings }
+Page     = { id, title, sentences: Sentence[] }
+Sentence = { id, text, overrides: { [tokenKey]: Override } }
+// tokenKey = `${normalizedWord}#${occurrenceIndex}` so overrides survive edits elsewhere in the sentence
+Override = { entryId?: string|null /* null = text only */, number?, tense?, negated?: boolean }
+settings = { symbolSize: 'S'|'M'|'L'|'XL', posColor: true, showFunctionWords: true, font: 'stampatello'|'normale', speechRate }
+```
+Storage key prefix `caa.v1.`; a list of notebooks plus the current one. Export = JSON file
+download (`quaderno-<title>.caa.json`), import = file input with validation. The first
+visit creates a **sample notebook** "Il mio quaderno dell'ospedale" with several pages of
+example sentences that exercise every grammar marker.

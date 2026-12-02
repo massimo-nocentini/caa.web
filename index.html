@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="it">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Quaderno CAA</title>
+  <meta name="description" content="Quaderno CAA: scrivi frasi e guarda i simboli. Comunicazione Aumentativa Alternativa per bambini in ospedale. Tutto resta sul dispositivo.">
+  <meta name="theme-color" content="#f4ecdc">
+  <meta name="referrer" content="no-referrer">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; script-src 'self'; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Quaderno CAA">
+  <link rel="stylesheet" href="css/app.css">
+  <link rel="modulepreload" href="js/notebook/ui.js">
+  <link rel="modulepreload" href="js/notebook/store.js">
+  <link rel="modulepreload" href="js/render/symbol.js">
+  <script type="module" src="js/main.js"></script>
+</head>
+<body>
+  <div id="app">
+    <div class="boot">
+      <img src="icons/icon.svg" alt="" width="96" height="96">
+      <p>Sto aprendo il quaderno…</p>
+    </div>
+  </div>
+  <noscript>
+    <div class="boot-error">
+      <h1>Serve JavaScript</h1>
+      <p>Per usare il Quaderno CAA attiva JavaScript nel browser.</p>
+    </div>
+  </noscript>
+</body>
+</html>
