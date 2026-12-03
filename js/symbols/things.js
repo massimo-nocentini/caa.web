@@ -60,17 +60,6 @@ function sun(x, y, r, { n = 8, r0 = r + 6, r1: rr = r + 14, attrs = W } = {}) {
   return s + circle(x, y, r, attrs);
 }
 
-/** Flower with round petals on a stem that reaches the ground. */
-function flower(x, y, r = 7, { ground = GROUND, leaf = 1, petals = 6 } = {}) {
-  let s = line(x, y, x, ground);
-  if (leaf) s += path(['M', [x, ground - 12], 'Q', [x + leaf * 14, ground - 22], [x + leaf * 16, ground - 10], 'Q', [x + leaf * 8, ground - 6], [x, ground - 12], 'Z'], W);
-  for (let i = 0; i < petals; i++) {
-    const t = (-90 + 360 * i / petals) * DEG;
-    s += circle(x + Math.cos(t) * r * 1.25, y + Math.sin(t) * r * 1.25, r, W);
-  }
-  return s + circle(x, y, r * 0.85, W) + circle(x, y, r * 0.38, DOT);
-}
-
 /** Tree: trunk + bumpy crown. */
 function tree(x, ground, h, w) {
   const tw = w * 0.2;
@@ -168,33 +157,49 @@ S.orsetto = (() => {
   return s;
 })();
 
-// rag doll: big head, pigtails, dress with dots
+// rag doll: sitting plush-toy posture (splayed stuffed legs & stubby arms),
+// yarn pigtails with hair ties and scalloped dress — clearly a toy, not a standing child
 S.bambola = (() => {
   let s = '';
-  // pigtails and hair
-  s += ellipse(28, 32, 6, 11, K) + ellipse(72, 32, 6, 11, K);
-  s += line(31, 26, 35, 24) + line(69, 26, 65, 24);
-  // legs & shoes
-  s += line(44, 76, 43, 86) + line(56, 76, 57, 86) + ellipse(41, 88, 5, 3.5, K) + ellipse(59, 88, 5, 3.5, K);
-  // arms
-  s += line(42, 50, 30, 64) + line(58, 50, 70, 64) + circle(29, 65, 4, W) + circle(71, 65, 4, W);
-  // dress
-  s += path(['M', [42, 46], 'L', [58, 46], 'L', [70, 78], 'Q', [50, 82], [30, 78], 'Z'], W);
-  s += circle(44, 62, 1.8, DOT) + circle(56, 62, 1.8, DOT) + circle(50, 71, 1.8, DOT) + circle(40, 73, 1.8, DOT) + circle(60, 73, 1.8, DOT);
-  // head
-  s += circle(50, 31, 15, W);
-  s += path(['M', [35.5, 29], 'Q', [38, 16], [50, 16], 'Q', [62, 16], [64.5, 29], 'Q', [56, 22], [50, 25], 'Q', [44, 22], [35.5, 29], 'Z'], K);
-  s += circle(44.5, 32, 2.2, DOT) + circle(55.5, 32, 2.2, DOT) + path(['M', [45, 37], 'Q', [50, 41], [55, 37]]);
-  s += circle(40.5, 36.5, 2, W) + circle(59.5, 36.5, 2, W);
+  // yarn pigtails behind head
+  s += ellipse(26, 35, 7, 11, K) + ellipse(74, 35, 7, 11, K);
+  // stubby stuffed plush arms angled gently out
+  s += path(['M', [38, 49], 'C', [28, 49], [18, 54], [19, 61], 'C', [20, 66], [28, 65], [37, 60], 'Z'], W);
+  s += path(['M', [62, 49], 'C', [72, 49], [82, 54], [81, 61], 'C', [80, 66], [72, 65], [63, 60], 'Z'], W);
+  // splayed sitting stuffed legs & rounded shoes (toy posture, like orsetto/pupazzo)
+  s += path(['M', [38, 68], 'C', [27, 72], [22, 81], [27, 87], 'C', [32, 92], [41, 88], [45, 76], 'Z'], W);
+  s += path(['M', [62, 68], 'C', [73, 72], [78, 81], [73, 87], 'C', [68, 92], [59, 88], [55, 76], 'Z'], W);
+  s += path(['M', [25, 81], 'Q', [30, 80], [34, 86]]) + path(['M', [75, 81], 'Q', [70, 80], [66, 86]]);
+  // bell-shaped doll dress with scalloped hem and heart
+  s += path(['M', [41, 45], 'L', [59, 45], 'L', [71, 74], 'Q', [64, 80], [57, 74], 'Q', [50, 80], [43, 74], 'Q', [36, 80], [29, 74], 'Z'], W);
+  s += heart(50, 61, 13, { filled: true });
+  // round doll head with curved bangs and friendly face
+  s += circle(50, 30, 15, W);
+  s += path(['M', [35.5, 28], 'Q', [38, 15], [50, 15], 'Q', [62, 15], [64.5, 28], 'Q', [56, 21], [50, 24], 'Q', [44, 21], [35.5, 28], 'Z'], K);
+  // crisp white pigtail ties sitting right where the pigtails meet the head
+  s += circle(33, 27, 3.2, W) + circle(67, 27, 3.2, W);
+  s += circle(44.5, 31, 2.3, DOT) + circle(55.5, 31, 2.3, DOT) + path(['M', [45, 37], 'Q', [50, 41], [55, 37]]);
   return s;
 })();
 
-// toy car with a wind-up key
+// toy car: compact chubby silhouette with oversized chunky wheels, a star on the
+// door and a clean hollow-ring wind-up key at the rear (distinct from macchina)
 S.macchinina = (() => {
-  let s = line(50, 36, 50, 26) + path(['M', [50, 24], 'C', [44, 14], [36, 18], [38, 24], 'C', [40, 30], [46, 28], [50, 24], 'C', [54, 28], [60, 30], [62, 24], 'C', [64, 18], [56, 14], [50, 24], 'Z'], W);
-  s += path(['M', [14, 74], 'L', [14, 64], 'Q', [14, 56], [24, 55], 'L', [30, 54], 'Q', [34, 38], [50, 37], 'Q', [66, 38], [70, 54], 'L', [78, 55], 'Q', [88, 56], [88, 64], 'L', [88, 74], 'Z'], W);
-  s += path(['M', [36, 54], 'Q', [38, 43], [49, 43], 'L', [49, 54], 'Z'], W) + path(['M', [53, 43], 'Q', [62, 43], [64, 54], 'L', [53, 54], 'Z'], W);
-  s += circle(31, 77, 11, W) + circle(71, 77, 11, W) + circle(31, 77, 3.5, DOT) + circle(71, 77, 3.5, DOT);
+  // clean metal wind-up key angled up-left from the rear trunk (safely inside x>=9, y>=22)
+  const km = axis(30, 52, -132), K2 = (segs, a = W) => path(mapS(km, segs), a);
+  let s = K2(['M', [0, -2.5], 'L', [13, -2.5], 'L', [13, 2.5], 'L', [0, 2.5], 'Z']);
+  const [r1x, r1y] = km([19, -7.8]), [r2x, r2y] = km([19, 7.8]);
+  // hollow white loops (no inner black dots so they never look like eyeballs)
+  s += circle(r1x, r1y, 6.8, W) + circle(r2x, r2y, 6.8, W);
+  // short chubby rounded toy body
+  s += path(['M', [24, 76], 'L', [24, 62], 'Q', [24, 52], [35, 50], 'Q', [39, 32], [57, 32], 'Q', [73, 32], [77, 50],
+    'L', [84, 52], 'Q', [92, 54], [92, 64], 'L', [92, 76], 'Z'], W);
+  // single cute domed toy window
+  s += path(['M', [41, 51], 'Q', [44, 38], [57, 38], 'Q', [69, 38], [71, 51], 'Z'], W);
+  // star badge on the side
+  s += star(58, 63, 7, { filled: true });
+  // oversized chunky toy wheels
+  s += circle(39, 77, 12, W) + circle(77, 77, 12, W) + circle(39, 77, 4.5, DOT) + circle(77, 77, 4.5, DOT);
   return s;
 })();
 
@@ -267,17 +272,17 @@ S.pennarello = (() => {
   return s;
 })();
 
-// box of crayons with a rainbow
+// box of 4 bold crayons with a rainbow
 S.colore = (() => {
   let s = '';
-  const xs = [26, 37, 48, 59, 70], tops = [26, 18, 23, 16, 24];
+  const xs = [24, 38, 52, 66], tops = [24, 16, 22, 18], w = 11;
   xs.forEach((x, i) => {
     const t = tops[i];
-    s += path(['M', [x, 52], 'L', [x, t + 10], 'L', [x + 4, t], 'L', [x + 8, t + 10], 'L', [x + 8, 52]], W);
-    s += path(['M', [x + 2.2, t + 5], 'L', [x + 4, t], 'L', [x + 5.8, t + 5], 'Z'], i % 2 ? K : W);
-    s += line(x, t + 16, x + 8, t + 16);
+    s += path(['M', [x, 52], 'L', [x, t + 11], 'L', [x + w / 2, t], 'L', [x + w, t + 11], 'L', [x + w, 52]], W);
+    s += path(['M', [x + 2.8, t + 5.5], 'L', [x + w / 2, t], 'L', [x + w - 2.8, t + 5.5], 'Z'], i % 2 ? K : W);
+    s += line(x, t + 18, x + w, t + 18);
   });
-  s += rect(18, 46, 64, 44, 5, W);
+  s += rect(17, 48, 66, 42, 5, W);
   s += path(['M', [32, 82], 'A', '18 18 0 0 1 68 82']) + path(['M', [39, 82], 'A', '11 11 0 0 1 61 82']) + path(['M', [46, 82], 'A', '4 4 0 0 1 54 82']);
   return s;
 })();
@@ -350,19 +355,23 @@ S.cuffia = (() => {
 
 // --- home & bed -----------------------------------------------------------
 
-// quilt with a turned-down top band
-// soft patchwork blanket: wavy cloth edges, a big folded-back corner and
-// a patch pattern (the old version, with a dotted top band, read as a calendar)
+// cozy folded quilted blanket in 3/4 view: one continuous soft U-fold on the left
+// connecting the draped top face to the plush lower layer, gentle wavy quilt seam
+// and cozy heart — unmistakably soft folded bedding, no comb-like bottom fringe
 S.coperta = (() => {
-  // cloth outline: soft, slightly curved edges; the top-right corner is folded down along (60,22)-(88,50)
-  let s = path(['M', [14, 24], 'Q', [37, 18], [60, 22], 'L', [88, 50], 'Q', [83, 70], [86, 88],
-    'Q', [50, 83], [14, 88], 'Q', [19, 56], [14, 24], 'Z'], W);
-  // patches: two seams each way, ending on the edges
-  s += path(['M', [38, 21], 'Q', [41, 54], [38, 86]]) + path(['M', [65, 28], 'Q', [62, 58], [65, 86]]);
-  s += path(['M', [16.5, 51], 'Q', [50, 55], [86, 50]]) + path(['M', [16, 70], 'Q', [50, 73], [84.5, 69]]);
-  s += heart(51, 62, 13, { filled: true }) + star(24, 80, 6, { filled: true }) + star(76, 79, 6, { filled: true });
-  // folded-back corner (the reverse side, plain white)
-  s += path(['M', [60, 22], 'L', [88, 50], 'Q', [70, 52], [62, 46], 'Q', [56, 38], [60, 22], 'Z'], W);
+  let s = '';
+  // continuous outer silhouette: soft top plane curving smoothly around the plump left fold
+  // down into the lower folded layer, with two softly rounded open cloth edges on the right
+  s += path(['M', [25, 22], 'Q', [56, 17], [85, 23], 'Q', [91, 25], [89, 37], 'L', [85, 52],
+    'Q', [89, 55], [89, 66], 'Q', [89, 80], [77, 81], 'Q', [49, 78], [21, 82],
+    'Q', [10, 82], [10, 68], 'Q', [10, 56], [13, 44], 'L', [17, 30], 'Q', [19, 23], [25, 22], 'Z'], W);
+  // soft inner fold-over line defining the top draped layer (curves gently into the left U-fold)
+  s += path(['M', [85, 52], 'Q', [83, 57], [75, 58], 'Q', [48, 55], [22, 59], 'Q', [14, 60], [13, 66]]);
+  // inner gap between the folded cloth layers visible from the open right edge
+  s += path(['M', [25, 70], 'Q', [54, 68], [86, 70]]);
+  // gentle quilt trim stitch on the top surface + cozy heart
+  s += path(['M', [23, 49], 'Q', [52, 46], [79, 49]]);
+  s += heart(53, 35, 16, { filled: true });
   return s;
 })();
 
@@ -402,21 +411,21 @@ S.scarpa = (() => {
   return s;
 })();
 
-// slipper with a pompom
-// (redrawn as a slide slipper seen from above: a sole with one wide band
-// across it. The side view read as a dome/hat and clashed with `scarpa`.)
+// cozy open-back house slipper (ciabatta / pantofola): flat sole with completely
+// open heel on the left, clean dark slide-in opening, bold 3-puff fleece collar and fluffy pompom
 S.ciabatta = (() => {
-  // sole, toe up, slightly tilted so it does not look like a phone or a footprint
-  // local points are [x, y] with y < 0 towards the toe; m takes [along, across]
-  const m = axis(50, 50, -90 + 12), P = segs => mapS(([x, y]) => m([-y, x]), segs);
-  let s = path(P(['M', [0, -42], 'C', [15, -42], [21, -27], [20, -12], 'C', [19, 4], [13, 14], [13, 26], 'C', [13, 36], [7, 41], [0, 41],
-    'C', [-7, 41], [-13, 36], [-13, 26], 'C', [-13, 14], [-19, 4], [-20, -12], 'C', [-21, -27], [-15, -42], [0, -42], 'Z']), W);
-  // inner footbed line (heel cup)
-  s += path(P(['M', [-7, 22], 'Q', [-7, 33], [0, 33], 'Q', [7, 33], [7, 22]]));
-  // wide band over the toes
-  s += path(P(['M', [-25, -22], 'Q', [0, -34], [25, -22], 'L', [24, 2], 'Q', [0, -8], [-24, 2], 'Z']), W);
-  const [hx, hy] = m([15, 0]);
-  s += heart(hx, hy, 12, { filled: true });
+  let s = '';
+  // flat slipper sole (clean low profile, open heel on the left)
+  s += rect(10, 71, 80, 12, 6, W);
+  // rounded front toe-hood covering only the front half
+  s += path(['M', [40, 71], 'L', [43, 47], 'Q', [53, 42], [70, 47], 'Q', [89, 52], [89, 71], 'Z'], W);
+  // crisp dark curved opening where the foot slides in
+  s += path(['M', [35, 71], 'Q', [35, 52], [45, 50], 'Q', [51, 52], [49, 71], 'Z'], K);
+  // bold clean 3-puff fluffy collar cuff (reads crisply at 56px without wiggly scallops)
+  s += path(['M', [44, 71], 'Q', [42, 63], [46, 57], 'Q', [40, 48], [47, 42], 'Q', [56, 40], [57, 50],
+    'Q', [61, 59], [56, 65], 'Q', [59, 71], [52, 71], 'Z'], W);
+  // fluffy yarn pompom nestled on top of the toe
+  s += bumpy(70, 36, 8.5, 8.5, 7, 1.25);
   return s;
 })();
 
@@ -433,44 +442,62 @@ S.calza = (() => {
 S.maglietta = path(['M', [38, 16], 'Q', [50, 26], [62, 16], 'L', [80, 22], 'L', [92, 42], 'L', [77, 49], 'L', [71, 41], 'L', [71, 88], 'L', [29, 88],
   'L', [29, 41], 'L', [23, 49], 'L', [8, 42], 'L', [20, 22], 'Z'], W) + path(['M', [38, 16], 'Q', [50, 32], [62, 16]]) + star(50, 58, 10);
 
-// nappy (front view, with tabs and soft leg ruffles)
+// nappy (diaper): plump padded silhouette with big unmistakable velcro tabs
+// wrapping snugly from the sides ONTO the front waistband (never reads as underwear)
 S.pannolino = (() => {
-  // (simplified: plain leg elastics instead of zig-zag ruffles; tabs kept inside the frame)
-  let s = path(['M', [14, 30], 'L', [86, 30], 'Q', [87, 48], [74, 56], 'Q', [64, 62], [64, 74], 'Q', [64, 86], [50, 86], 'Q', [36, 86], [36, 74], 'Q', [36, 62], [26, 56], 'Q', [13, 48], [14, 30], 'Z'], W);
-  s += line(14, 39, 86, 39);
-  s += rect(9, 32, 12, 10, 3, W) + rect(79, 32, 12, 10, 3, W);
-  s += path(['M', [21, 48], 'Q', [36, 58], [41, 72]]) + path(['M', [79, 48], 'Q', [64, 58], [59, 72]]);
-  s += heart(50, 60, 13);
+  let s = '';
+  // plump padded body (wider rounded bottom than briefs)
+  s += path(['M', [15, 26], 'Q', [50, 22], [85, 26], 'L', [86, 46], 'Q', [85, 56], [74, 62],
+    'Q', [68, 67], [67, 78], 'Q', [66, 88], [50, 88], 'Q', [34, 88], [33, 78],
+    'Q', [32, 67], [26, 62], 'Q', [15, 56], [14, 46], 'Z'], W);
+  // front fastening waistband strip
+  s += path(['M', [15, 44], 'Q', [50, 41], [85, 44]]);
+  // soft leg-elastic gather curves
+  s += path(['M', [23, 55], 'Q', [36, 63], [39, 77]]) + path(['M', [77, 55], 'Q', [64, 63], [61, 77]]);
+  // BIG rounded velcro fastener tabs hugging the hip edges and wrapping onto the front waistband
+  s += rect(11, 30, 25, 13, 6.5, W) + rect(64, 30, 25, 13, 6.5, W);
+  // velcro grip dots on each tab tip
+  s += circle(30, 36.5, 2, DOT) + circle(70, 36.5, 2, DOT);
+  // tiny cheerful star on the padded front
+  s += star(50, 64, 8);
   return s;
 })();
 
 // --- hygiene ----------------------------------------------------------------
 
-// toothbrush
-// toothbrush rising to the right, with a ribbon of paste on the bristles
+// toothbrush tilted top-left → bottom-right so it crosses the red negation bar cleanly,
+// with a ribbon of paste on the bristles
 S.spazzolino = (() => {
-  const m = axis(9, 76, -20), M = (segs, a = W) => path(mapS(m, segs), a);
-  let s = M(['M', [0, -5], 'Q', [0, -7.5], [3, -7.5], 'L', [42, -6.5], 'Q', [50, -4], [56, -3], 'L', [60, -3], 'L', [60, 3], 'L', [56, 3], 'Q', [50, 4], [42, 6.5], 'L', [3, 7.5], 'Q', [0, 7.5], [0, 5], 'Z']);
-  s += M(['M', [12, -2], 'L', [34, -2]], ''); // grip line
-  s += M(['M', [60, -4], 'L', [84, -4], 'Q', [88, -4], [88, 0], 'Q', [88, 4], [84, 4], 'L', [60, 4], 'Z']);
-  s += M(['M', [62, -4], 'L', [62, -18], 'L', [86, -18], 'L', [86, -4], 'Z']);
-  s += M(['M', [68, -4], 'L', [68, -18], 'M', [74, -4], 'L', [74, -18], 'M', [80, -4], 'L', [80, -18]], '');
-  // paste: a wavy white ribbon lying on the bristles
-  s += M(['M', [61, -18], 'Q', [61, -26], [66, -25], 'Q', [70, -30], [74, -25], 'Q', [78, -30], [82, -25], 'Q', [88, -26], [87, -18], 'Z']);
+  const m = axis(89, 78, -156), M = (segs, a = W) => path(mapS(m, segs), a);
+  let s = M(['M', [0, -5], 'Q', [0, -7.5], [3, -7.5], 'L', [40, -6.5], 'Q', [48, -4], [54, -3], 'L', [58, -3], 'L', [58, 3], 'L', [54, 3], 'Q', [48, 4], [40, 6.5], 'L', [3, 7.5], 'Q', [0, 7.5], [0, 5], 'Z']);
+  s += M(['M', [12, 1.5], 'L', [34, 1.5]], ''); // grip line
+  s += M(['M', [58, -4], 'L', [82, -4], 'Q', [86, -4], [86, 0], 'Q', [86, 4], [82, 4], 'L', [58, 4], 'Z']);
+  // bristles pointing UP (local +v when rotated -156° is DOWN, so use -v? Wait: at -156°, cos≈-0.91, sin≈-0.41;
+  // local (0, +1) maps to (-sin, cos) = (+0.41, -0.91) which points UP-RIGHT!)
+  s += M(['M', [60, 4], 'L', [60, 18], 'L', [84, 18], 'L', [84, 4], 'Z']);
+  s += M(['M', [66, 4], 'L', [66, 18], 'M', [72, 4], 'L', [72, 18], 'M', [78, 4], 'L', [78, 18]], '');
+  // paste: wavy white ribbon lying on top of the bristles
+  s += M(['M', [59, 18], 'Q', [59, 26], [64, 25], 'Q', [68, 30], [72, 25], 'Q', [76, 30], [80, 25], 'Q', [86, 26], [85, 18], 'Z']);
   return s;
 })();
 
-// toothpaste tube with paste and a tooth on the label
+// toothpaste tube with a clean tapered squeezed paste wave flowing forward
+// (not hooking back, not bulbous) and a bold tooth icon on the label
 S.dentifricio = (() => {
-  let s = path(['M', [16, 44], 'L', [64, 50], 'L', [74, 55], 'L', [74, 67], 'L', [64, 72], 'L', [16, 78], 'Z'], W);
-  s += rect(8, 42, 10, 38, 2, W) + line(13, 42, 13, 80);
-  // paste: a thick outlined ribbon squeezed out of the nozzle, curling back over the tube
-  const ribbon = ['M', [80, 61], 'C', [91, 61], [92, 47], [83, 44], 'C', [76, 42], [72, 45], [69, 40]];
-  s += path(ribbon, 'stroke-width="11"') + path(ribbon, 'stroke="#fff" stroke-width="4"');
-  s += rect(74, 54, 8, 14, 2, W);
-  // tooth
-  s += path(['M', [30, 54], 'Q', [36, 51], [40, 54], 'Q', [44, 51], [50, 54], 'Q', [53, 58], [50, 64], 'L', [48, 71], 'Q', [46, 73], [44, 67], 'Q', [40, 63], [36, 67],
-    'Q', [34, 73], [32, 71], 'L', [30, 64], 'Q', [27, 58], [30, 54], 'Z'], W);
+  let s = '';
+  // squeezed paste wave tapering gracefully to a soft curled tip on the right
+  s += path(['M', [67, 53], 'C', [73, 51], [77, 45], [84, 46], 'C', [89, 47], [92, 51], [94, 49],
+    'C', [93, 56], [88, 61], [82, 60], 'C', [77, 59], [73, 63], [67, 63], 'Z'], W);
+  // nozzle
+  s += rect(63, 52, 6, 14, 2, W);
+  // tube body
+  s += path(['M', [16, 40], 'L', [57, 48], 'L', [64, 52], 'L', [64, 66], 'L', [57, 70], 'L', [16, 78], 'Z'], W);
+  // crimped tail on the left
+  s += rect(8, 38, 10, 42, 2, W) + line(13, 38, 13, 80);
+  // bold tooth on the tube label (distinguishes from hospital/crema)
+  s += path(['M', [29, 51], 'Q', [35, 48], [39, 51], 'Q', [43, 48], [49, 51], 'Q', [52, 55], [49, 62],
+    'L', [47, 70], 'Q', [45, 72], [43, 66], 'Q', [39, 62], [35, 66], 'Q', [33, 72], [31, 70],
+    'L', [29, 62], 'Q', [26, 55], [29, 51], 'Z'], W);
   return s;
 })();
 
@@ -541,35 +568,42 @@ S.scuola = (() => {
   return s;
 })();
 
-// bathroom (the ROOM, not just the toilet: the toilet with drops is body/pipì):
-// a tiled wall with a washbasin + tap + mirror on the left and a small toilet on the right
+// bathroom (the ROOM: clean uncluttered washbasin + mirror on the left, toilet on
+// the right; no noisy tile grid so it reads boldly at 56px and stays distinct from body/pipì)
 S.bagno = (() => {
-  // tiles: a thin grid on the back wall, interrupted where the fixtures are
-  let s = `<g stroke-width="2">`;
-  for (const y of [26, 40, 54]) s += line(8, y, 92, y);
-  for (const x of [22, 36, 50, 64, 78]) s += line(x, 14, x, 66);
-  s += '</g>' + rect(8, 14, 84, 52, 3) + line(6, GROUND, 94, GROUND);
-  // washbasin on a pedestal, tap, round mirror
-  s += ellipse(30, 22, 9, 9, W);
-  s += path(['M', [14, 50], 'L', [46, 50], 'Q', [44, 64], [30, 64], 'Q', [16, 64], [14, 50], 'Z'], W) +
-    path(['M', [25, 64], 'L', [27, GROUND], 'L', [33, GROUND], 'L', [35, 64]], W) +
-    path(['M', [30, 50], 'L', [30, 40], 'Q', [30, 36], [35, 36], 'L', [37, 36]]);
-  // small toilet (tank + bowl), side view
-  s += rect(76, 42, 14, 26, 3, W);
-  s += path(['M', [56, 70], 'L', [86, 70], 'Q', [86, 80], [76, 83], 'L', [75, GROUND], 'L', [61, GROUND], 'L', [62, 82], 'Q', [56, 78], [56, 70], 'Z'], W) +
-    rect(54, 65, 34, 6, 3, W);
+  let s = line(6, GROUND, 94, GROUND);
+  // mirror above the washbasin (kept clear of top-left corner) with diagonal shine strokes
+  s += rect(16, 16, 26, 21, 5, W) + line(23, 29, 29, 23) + line(29, 31, 35, 25);
+  // washbasin on a pedestal + curved tap
+  s += path(['M', [29, 53], 'L', [29, 44], 'Q', [29, 40], [34, 40], 'L', [37, 40]]);
+  s += path(['M', [23, 68], 'L', [25, GROUND], 'L', [33, GROUND], 'L', [35, 68], 'Z'], W);
+  s += path(['M', [11, 53], 'L', [47, 53], 'Q', [46, 69], [29, 69], 'Q', [12, 69], [11, 53], 'Z'], W);
+  // clean toilet (flush button seated on tank + seat + bowl) on the right
+  s += rect(79, 29, 6, 6, 1.5, W);
+  s += rect(74, 34, 16, 31, 3, W);
+  s += path(['M', [55, 69], 'L', [86, 69], 'Q', [85, 80], [76, 83], 'L', [75, GROUND], 'L', [61, GROUND], 'L', [62, 82], 'Q', [55, 78], [55, 69], 'Z'], W);
+  s += rect(53, 63, 35, 6, 3, W);
   return s;
 })();
 
-// garden: low fence with two big flowers growing above it
-// (simplified: flowers grow BEHIND a short fence, so nothing crosses the pickets)
+// garden: airy low fence (4 wide pickets) with two bold simple tulips behind it —
+// clean at 56px, distinct from `fiore` and `parco`
 S.giardino = (() => {
-  let s = flower(30, 36, 7, { leaf: 0, petals: 5, ground: 70 }) + flower(70, 30, 7.5, { leaf: 0, petals: 5, ground: 70 });
-  s += path(['M', [30, 56], 'Q', [40, 46], [45, 52], 'Q', [40, 60], [30, 56], 'Z'], W) + path(['M', [70, 52], 'Q', [60, 42], [55, 48], 'Q', [60, 56], [70, 52], 'Z'], W);
-  s += line(12, 74, 88, 74) + line(12, 85, 88, 85);
-  for (let i = 0; i < 5; i++) {
-    const x = 8 + i * 18;
-    s += path(['M', [x, GROUND], 'L', [x, 68], 'L', [x + 6, 62], 'L', [x + 12, 68], 'L', [x + 12, GROUND], 'Z'], W);
+  const tulip = (x, y, s0) =>
+    path(['M', [x, y + 8 * s0], 'C', [x - 12 * s0, y + 7 * s0], [x - 13 * s0, y - 5 * s0], [x - 9 * s0, y - 13 * s0],
+      'L', [x - 3 * s0, y - 6 * s0], 'L', [x, y - 15 * s0], 'L', [x + 3 * s0, y - 6 * s0], 'L', [x + 9 * s0, y - 13 * s0],
+      'C', [x + 13 * s0, y - 5 * s0], [x + 12 * s0, y + 7 * s0], [x, y + 8 * s0], 'Z'], W);
+  let s = '';
+  // stems & simple leaves behind the fence
+  s += line(31, 40, 31, 70) + line(69, 36, 69, 70);
+  s += path(['M', [31, 59], 'Q', [42, 49], [46, 55], 'Q', [41, 62], [31, 59], 'Z'], W);
+  s += path(['M', [69, 56], 'Q', [58, 46], [54, 52], 'Q', [59, 59], [69, 56], 'Z'], W);
+  s += tulip(31, 33, 1.05) + tulip(69, 29, 1.08);
+  // single clean rail + 4 bold, well-spaced pickets
+  s += line(12, 78, 88, 78);
+  for (let i = 0; i < 4; i++) {
+    const x = 10 + i * 22;
+    s += path(['M', [x, GROUND], 'L', [x, 70], 'L', [x + 7, 63], 'L', [x + 14, 70], 'L', [x + 14, GROUND], 'Z'], W);
   }
   s += line(6, GROUND, 94, GROUND);
   return s;
@@ -701,11 +735,27 @@ function nightSky(x0, y0, k = 1) {
   return s;
 }
 S.notte = nightSky(10, 20);
-// stanotte (adverb, "tonight"): the night panel with the "today" pointer of social/oggi
-// under it (the small black triangle pointing up at the current period)
-S.stanotte = nightSky(15, 10, 0.875) + path(['M', [42, 92], 'L', [58, 92], 'L', [50, 81], 'Z'], K);
+// stanotte (adverb, "tonight"): 3-slot calendar strip (matching social/oggi's calendar
+// grammar with rounded pill binding rings) whose wide center slot is a black night sky
+// (moon + star), with a bold upward arrow pointing clearly at THIS night
+S.stanotte = (() => {
+  const ws = (svg) => svg.replace('fill="#fff"', 'fill="#fff" stroke="#fff"');
+  let s = '';
+  // outer calendar body with 2 clean pill binding rings (matches social/ieri, oggi, domani)
+  s += rect(8, 21, 84, 47, 7, W);
+  // wide central black night slot ("questa notte") flanked by two white day slots
+  s += rect(28, 21, 44, 47, 0, K);
+  // binding rings centered cleanly over the outer margins (well clear of the black seam)
+  s += rect(17, 13, 6, 13, 3, W) + rect(77, 13, 6, 13, 3, W);
+  s += crescent(46, 46, 12.5, 53, 41, 10.5, 'fill="#fff" stroke="#fff"');
+  s += ws(star(62, 35, 4.8));
+  // bold upward arrow cleanly separated below the center slot
+  s += line(50, 92, 50, 76) + path(['M', [42, 83], 'L', [50, 75], 'L', [58, 83]]);
+  return s;
+})();
 
-S.luna = crescent(46, 52, 34, 62, 40, 30) + star(76, 70, 7);
+// clean bold crescent moon (no star colliding with the tip, parallels `sole`)
+S.luna = crescent(46, 51, 35, 64, 39, 30);
 
 // --- extras useful in hospital ----------------------------------------------
 
@@ -734,21 +784,21 @@ S.orologio = (() => {
   return s;
 })();
 
-// a child's drawing on a sheet (stick figure + flower), with the crayon that
-// is drawing the grass. Deliberately no sun/house: that is `giorno`.
+// a child's finished drawing on a dog-eared sheet of paper (stick figure + simple
+// tulip on grass; no pencil so distinct from actions/disegnare, no sun+house = giorno)
 S.disegno = (() => {
-  let s = rect(10, 21, 62, 69, 2, W);
-  // stick figure with arms up
-  s += circle(28, 38, 7, W) + circle(25.5, 37, 1.3, DOT) + circle(30.5, 37, 1.3, DOT) + path(['M', [25.5, 40.5], 'Q', [28, 42.5], [30.5, 40.5]]);
-  s += line(28, 45, 28, 62) + polyline([[18, 44], [28, 52], [38, 44]]) + polyline([[21, 76], [28, 62], [35, 76]]);
-  // flower
-  s += line(56, 50, 56, 76) + path(['M', [56, 66], 'Q', [64, 58], [68, 64], 'Q', [62, 70], [56, 66], 'Z'], W);
-  for (let i = 0; i < 5; i++) { const t = (-90 + 72 * i) * DEG; s += circle(56 + Math.cos(t) * 7, 42 + Math.sin(t) * 7, 4.6, W); }
-  s += circle(56, 42, 4, DOT);
-  // grass line being drawn
-  s += path(['M', [16, 80], 'Q', [40, 76], [66, 80]]);
-  const m = axis(68, 82, -60), M = (segs, a = W) => path(mapS(m, segs), a);
-  s += M(['M', [9, -7], 'L', [34, -7], 'L', [34, 7], 'L', [9, 7], 'Z']) + M(['M', [0, -2], 'L', [9, -7], 'L', [9, 7], 'L', [0, 2], 'Z'], K) + M(['M', [16, -7], 'L', [16, 7]], '');
+  let s = '';
+  // upright paper sheet with a folded top-right dog-ear corner (clearly paper, not clipboard/frame)
+  s += path(['M', [16, 14], 'L', [68, 14], 'L', [84, 30], 'L', [84, 88], 'L', [16, 88], 'Z'], W);
+  s += path(['M', [68, 14], 'L', [68, 30], 'L', [84, 30]], W);
+  // bold child's stick figure on the left (waving/happy)
+  s += circle(35, 36, 8.5, W) + circle(32.2, 34.5, 1.5, DOT) + circle(37.8, 34.5, 1.5, DOT) + path(['M', [31.8, 39.2], 'Q', [35, 42], [38.2, 39.2]]);
+  s += line(35, 44.5, 35, 64) + polyline([[24, 48], [35, 54], [46, 48]]) + polyline([[27, 78], [35, 64], [43, 78]]);
+  // bold simple tulip on the right
+  s += line(65, 56, 65, 78);
+  s += path(['M', [65, 57], 'C', [56, 56], [55, 47], [58, 41], 'L', [62, 46], 'L', [65, 39], 'L', [68, 46], 'L', [72, 41], 'C', [75, 47], [74, 56], [65, 57], 'Z'], W);
+  // gentle grass line at the bottom
+  s += path(['M', [22, 80], 'Q', [50, 76], [78, 80]]);
   return s;
 })();
 
@@ -782,15 +832,18 @@ S.foto = (() => {
 
 // ─────────────────────────── entries ───────────────────────────
 
-// buio — a dark room: a window frame filled black, nothing lit (no lamp: that is
-// accendere / spegnere, no moon: that is notte). Only a child's head outline with
-// white dot eyes peeks out, smiling, so the dark is not scary.
+// buio — classic, friendly "eyes in the dark": solid pitch-black frame with only
+// two big curious, friendly white eyes peering out (no moon: that is notte;
+// no lamp: that is spegnere; no head outline so it never reads as a smiley icon)
 S.buio = (() => {
-  const wS = 'stroke="#fff"', WD = 'fill="#fff" stroke="none"', x = 50, y = 58, r = 21;
-  return rect(10, 14, 80, 76, 10, K) +
-    circle(x, y, r, wS) + path(['M', [x - r * 0.86, y - r * 0.5], 'Q', [x, y - r * 1.25], [x + r * 0.86, y - r * 0.5]], wS) +
-    circle(x - 7.5, y + 1, 3.2, WD) + circle(x + 7.5, y + 1, 3.2, WD) +
-    path(['M', [x - 7, y + 9], 'Q', [x, y + 14], [x + 7, y + 9]], wS);
+  const WF = 'fill="#fff" stroke="none"', wS = 'stroke="#fff"';
+  return rect(10, 14, 80, 76, 12, K) +
+    // friendly raised curved brows
+    path(['M', [27, 36], 'Q', [35, 30], [43, 35]], wS) +
+    path(['M', [57, 35], 'Q', [65, 30], [73, 36]], wS) +
+    // two bright white eyes with pupils looking gently to the right
+    ellipse(36, 54, 9.5, 11.5, WF) + circle(39.5, 54, 4.5, DOT) +
+    ellipse(64, 54, 9.5, 11.5, WF) + circle(67.5, 54, 4.5, DOT);
 })();
 
 const N = (id, lemma, gender, extra = {}) => ({ id, lemma, pos: 'noun', category: 'things', gender, svg: S[id], ...extra });

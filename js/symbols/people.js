@@ -3,7 +3,7 @@
 // built from the shared kit (js/symbols/kit.js) so it matches the family style.
 import {
   GROUND, r1, path, circle, ellipse, line, polyline, rect,
-  person, personPoints, head, hair, hand, curvedArrow, heart, group, chair, speechBubble,
+  person, personPoints, head, hair, hand, arrow, heart, group, speechBubble,
 } from './kit.js';
 
 const W = 'fill="#fff"';
@@ -64,11 +64,12 @@ function tie(p) {
     path(['M', [x - 1.6 * s, y0 + 4 * s], 'L', [x + 1.6 * s, y0 + 4 * s], 'L', [x + 3.4 * s, y0 + 17 * s], 'L', [x, y0 + 21 * s], 'L', [x - 3.4 * s, y0 + 17 * s], 'Z'], K);
 }
 
-/** Headphones over a head {x, y, r}. */
+/** Headphones over a head {x, y, r}. White halo keeps band and earcups crisp over dark hair. */
 function headphones({ x, y, r }) {
   const band = ['M', [x - 1.12 * r, y + 0.05 * r], 'C', [x - 1.25 * r, y - 1.55 * r], [x + 1.25 * r, y - 1.55 * r], [x + 1.12 * r, y + 0.05 * r]];
-  return path(band, 'stroke="#fff" stroke-width="8"') + path(['M', [x - 1.12 * r, y + 0.05 * r], 'C', [x - 1.25 * r, y - 1.55 * r], [x + 1.25 * r, y - 1.55 * r], [x + 1.12 * r, y + 0.05 * r]]) +
-    rect(x - 1.38 * r, y - 0.32 * r, 0.42 * r, 0.75 * r, 0.18 * r, K) + rect(x + 0.96 * r, y - 0.32 * r, 0.42 * r, 0.75 * r, 0.18 * r, K);
+  const ear = x0 => rect(x0, y - 0.32 * r, 0.42 * r, 0.75 * r, 0.18 * r, 'fill="#fff" stroke="#fff" stroke-width="5"') +
+    rect(x0, y - 0.32 * r, 0.42 * r, 0.75 * r, 0.18 * r, K);
+  return path(band, 'stroke="#fff" stroke-width="8"') + path(band) + ear(x - 1.38 * r) + ear(x + 0.96 * r);
 }
 
 /** Clown accessories on a head {x, y, r}: big round nose, cone hat with pompom. */
@@ -111,15 +112,69 @@ const pointer = (x = 20, y = 52, size = 34) => hand({ x, y, size, kind: 'point' 
 /** Simple roof over a group (famiglia). */
 const roof = (x, y, w, h) => path(['M', [x - w / 2, y], 'L', [x, y - h], 'L', [x + w / 2, y]]);
 
+/** Soft rounded armchair facing right, supporting a seated figure (p = personPoints). */
+function armchair(p) {
+  const bx = p.seat.back, sy = p.seat.y, fx = p.seat.knee.x - 2;
+  const backTop = sy - 26, cushionH = 6.5;
+  return path(['M', [bx - 4, sy + cushionH], 'L', [bx - 5, backTop + 5], 'Q', [bx - 5, backTop], [bx, backTop],
+    'Q', [bx + 5, backTop], [bx + 5, backTop + 5], 'L', [bx + 5, sy], 'Z'], W) +
+    rect(bx - 4, sy - 1, fx - bx + 5, cushionH + 1, 3.2, W) +
+    line(bx - 1, sy + cushionH, bx - 2.5, GROUND) +
+    line(fx - 5, sy + cushionH, fx - 4.5, GROUND);
+}
+
+/** Simple rounded stool/pouf under a seated child (p = personPoints, facing left). */
+function stool(p) {
+  const lx = p.seat.knee.x + 2, rx = p.seat.back + 0.5, sy = p.seat.y, h = 6;
+  return rect(lx, sy - 1, rx - lx, h + 1, 3, W) +
+    line(lx + 3, sy + h, lx + 2, GROUND) +
+    line(rx - 3, sy + h, rx - 2, GROUND);
+}
+
+/** Adult shirt collar + waist belt on a front-facing figure (p = personPoints). */
+function shirtAndBelt(p) {
+  const s = p.scale, x = p.chest.x;
+  const shY = p.chest.y - 9.5 * s;
+  const beltY = p.hip.y - 5.5 * s;
+  const hw = 12 * s;
+  return path(['M', [x - 5.8 * s, shY], 'L', [x, shY + 7 * s], 'L', [x + 5.8 * s, shY]]) +
+    line(x - hw + 1.5, beltY, x + hw - 1.5, beltY) +
+    rect(x - 3 * s, beltY - 2.2 * s, 6 * s, 4.4 * s, 1, W);
+}
+
+/** Child bib overalls (salopette) straps + chest bib on a front-facing child (p = personPoints). */
+function overalls(p) {
+  const s = p.scale, x = p.chest.x;
+  const shY = p.chest.y - 6.8 * s;
+  const bibY = p.chest.y + 1.8 * s;
+  const hw = 10 * s;
+  return line(x - 5.2 * s, shY, x - 5.2 * s, bibY) +
+    line(x + 5.2 * s, shY, x + 5.2 * s, bibY) +
+    line(x - hw + 1.8, bibY, x + hw - 1.8, bibY) +
+    circle(x - 5.2 * s, bibY + 3.6 * s, 1.45 * s, 'fill="currentColor" stroke="none"') +
+    circle(x + 5.2 * s, bibY + 3.6 * s, 1.45 * s, 'fill="currentColor" stroke="none"');
+}
+
+/** Bold tilted ribbon bow for neonata, centred at (x, y) with half-width b. */
+function babyBow(x, y, b = 10, rotDeg = 26) {
+  const a = rotDeg * Math.PI / 180, c = Math.cos(a), s = Math.sin(a);
+  const M = ([lx, ly]) => [x + c * lx - s * ly, y + s * lx + c * ly];
+  const wing = sd => ['M', M([0, 0]), 'L', M([sd * b, -b * 0.62]), 'Q', M([sd * b * 1.18, 0]), M([sd * b, b * 0.62]), 'Z'];
+  const segs = [...wing(-1), ...wing(1)];
+  return path(segs, 'fill="#fff" stroke="#fff" stroke-width="6.5"') + path(segs, K) +
+    circle(x, y, b * 0.28, 'fill="#fff" stroke="currentColor" stroke-width="2.2"');
+}
+
 // ─────────────────────────── drawings ───────────────────────────
 
 const ART = {};
+const ART_F = {};
 
-// io: a child with a hand on their own chest, and a bold arrow landing on it ("this is me")
+// io: a child with a hand warmly on their chest, and a bold straight arrow pointing straight to them
 ART.io = (() => {
-  const o = { x: 40, child: true, scale: 1.15, arms: ['cross', 'down'], expr: 'very-happy', hair: 'short' };
+  const o = { x: 38, child: true, scale: 1.12, arms: ['down', 'hug'], expr: 'very-happy', hair: 'short' };
   const p = personPoints(o);
-  return person(o) + curvedArrow(88, 30, p.chest.x + 20, p.chest.y + 3, { bend: -0.35, size: 10, filled: true });
+  return person(o) + arrow(89, p.chest.y, p.chest.x + 22, p.chest.y, { size: 11, filled: true });
 })();
 
 // tu: I (small, left) point at you (right, looking back at me)
@@ -133,7 +188,7 @@ ART.tu = (() => {
 ART.lui = pointer(25, 48, 32) + person({ x: 64, child: true, scale: 1.15, hair: 'short', expr: 'happy' });
 
 // lei: pointing hand → a girl
-ART.lei = pointer(25, 48, 32) + person({ x: 64, child: true, scale: 1.15, hair: 'pigtails', extra: 'skirt bow', expr: 'happy' });
+ART.lei = pointer(25, 48, 32) + person({ x: 64, child: true, scale: 1.15, hair: 'pigtails', extra: 'skirt', expr: 'happy' });
 
 // noi: me and my friends in a chain, holding hands
 ART.noi = (() => {
@@ -171,7 +226,10 @@ ART.gente = [24, 42, 58, 76].map((x, i) => head({ x, y: 28, r: 9, hair: ['short'
 ART.persona = person({ hair: 'none', expr: 'happy' });
 
 // uomo / donna
-ART.uomo = person({ hair: 'short', expr: 'happy' });
+ART.uomo = (() => {
+  const o = { scale: 1.02, hair: 'short', expr: 'happy' };
+  return person(o) + shirtAndBelt(personPoints(o));
+})();
 ART.donna = person({ hair: 'long', extra: 'skirt', expr: 'happy' });
 
 // mamma: woman holding a child's hand
@@ -197,7 +255,7 @@ ART.fratello = handInHand({ x: 32, scale: 1.05, child: true, facing: 'right', ar
   { child: true, facing: 'left', arms: ['reach', 'down'], hair: 'curly', expr: 'very-happy' }).svg;
 
 // sorella: a girl holding her little sibling's hand
-ART.sorella = handInHand({ x: 32, scale: 1.05, child: true, facing: 'right', arms: ['out', 'down'], hair: 'pigtails', extra: 'skirt bow' },
+ART.sorella = handInHand({ x: 32, scale: 1.05, child: true, facing: 'right', arms: ['out', 'down'], hair: 'pigtails', extra: 'skirt' },
   { child: true, facing: 'left', arms: ['reach', 'down'], hair: 'curly', expr: 'very-happy' }).svg;
 
 // nonno: grandpa with glasses, moustache and cane
@@ -216,11 +274,15 @@ ART.nonna = (() => {
   return bun + person(o) + whiteHair + cane(p.hand.front.x + 2, p.hand.front.y, 1);
 })();
 
-// bambino: a child on their own
-ART.bambino = person({ child: true, scale: 1.2, hair: 'short', expr: 'happy' });
+// bambino / bambina: visibly shorter child proportions with overalls (boy) or pigtails + skirt (girl)
+ART.bambino = (() => {
+  const o = { child: true, scale: 0.98, hair: 'short', expr: 'very-happy' };
+  return person(o) + overalls(personPoints(o));
+})();
+ART_F.bambino = person({ child: true, scale: 0.98, hair: 'pigtails', extra: 'skirt', expr: 'very-happy' });
 
-// neonato: swaddled baby with dummy
-ART.neonato = (() => {
+// neonato / neonata: swaddled baby with dummy (curl for boy, crisp bow for girl)
+const drawNeonato = (f = false) => {
   const x = 50, y = 36, r = 17;
   // one cocoon: rounded hood around the head flowing into the wrapped body
   const cocoon = path(['M', [x, y - r - 9], 'C', [x + 22, y - r - 9], [x + 29, y - 4], [x + 27, y + 18], 'C', [x + 26, y + 40], [x + 20, GROUND], [x, GROUND],
@@ -229,28 +291,40 @@ ART.neonato = (() => {
   const flap = path(['M', [x - 25, y + 24], 'Q', [x - 6, y + 30], [x + 1, y + 46], 'M', [x + 25, y + 24], 'Q', [x + 8, y + 28], [x + 1, y + 46]]);
   const curl = path(['M', [x - 3, y - r + 2], 'Q', [x - 5, y - r - 5], [x + 2, y - r - 5], 'Q', [x + 6, y - r - 3], [x + 2, y - r]]);
   const dummy = circle(x, y + 9, 5.5, W) + circle(x, y + 9, 1.8, K);
-  return cocoon + flap + head({ x, y, r, expr: 'calm', hair: 'none' }) + curl + dummy;
-})();
+  return cocoon + flap + head({ x, y, r, expr: 'calm', hair: 'none' }) + (f ? babyBow(x + 12.5, y - r - 1.5, 10, 28) : curl) + dummy;
+};
+ART.neonato = drawNeonato(false);
+ART_F.neonato = drawNeonato(true);
 
-// amico: two children holding hands, with a heart
-ART.amico = handInHand({ x: 30, scale: 0.98, child: true, facing: 'right', hair: 'ponytail', extra: 'skirt', expr: 'very-happy' },
-  { child: true, scale: 0.98, facing: 'left', arms: ['out', 'down'], hair: 'curly', expr: 'very-happy' }).svg + heart(50, 14, 14, { filled: true });
+// amico / amica: two children holding hands, with a heart (two boys / two girls)
+const drawAmico = (f = false) =>
+  handInHand(
+    { x: 30, scale: 0.98, child: true, facing: 'right', hair: f ? 'ponytail' : 'short', extra: f ? 'skirt' : '', expr: 'very-happy' },
+    { child: true, scale: 0.98, facing: 'left', arms: ['out', 'down'], hair: f ? 'long' : 'curly', extra: f ? 'skirt' : '', expr: 'very-happy' },
+  ).svg + heart(50, 14, 14, { filled: true });
+ART.amico = drawAmico(false);
+ART_F.amico = drawAmico(true);
 
-// dottore: white coat, stethoscope, glasses
+// dottore / dottoressa: white coat, stethoscope, glasses
 ART.dottore = person({ extra: 'coat stethoscope glasses', hair: 'short', expr: 'happy' });
+ART_F.dottore = person({ extra: 'coat stethoscope glasses', hair: 'long', expr: 'happy' });
 
-// infermiere: scrubs and cap, holding a syringe
-ART.infermiere = (() => {
-  const o = { x: 38, facing: 'right', arms: ['offer', 'down'], extra: 'pyjamas cap', expr: 'happy' };
+// infermiere / infermiera: scrubs and cap, holding a syringe
+const drawInfermiere = (f = false) => {
+  const o = { x: 38, facing: 'right', arms: ['offer', 'down'], hair: f ? 'ponytail' : 'short', extra: 'pyjamas cap', expr: 'happy' };
   const p = personPoints(o);
   return person({ ...o, prop: syringe(p.hand.front.x + 1, p.hand.front.y - 7, 22) });
-})();
+};
+ART.infermiere = drawInfermiere(false);
+ART_F.infermiere = drawInfermiere(true);
 
-// maestro: teacher pointing at a board
-ART.maestro = (() => {
-  const o = { x: 26, scale: 0.88, facing: 'right', arms: 'point', hair: 'short', extra: 'glasses' };
+// maestro / maestra: teacher pointing at a board
+const drawMaestro = (f = false) => {
+  const o = { x: 26, scale: 0.88, facing: 'right', arms: 'point', hair: f ? 'long' : 'short', extra: f ? 'glasses skirt' : 'glasses' };
   return board(54, 18, 94, 58) + person(o);
-})();
+};
+ART.maestro = drawMaestro(false);
+ART_F.maestro = drawMaestro(true);
 
 // clown (clown di corsia): fluffy side tufts, big round nose, striped cone hat, ruff collar,
 // big shoes, "ta-da" arms
@@ -265,41 +339,45 @@ ART.clown = (() => {
   return tufts + person(o) + shoes + ruff + clownHead(p.head);
 })();
 
-// volontario: someone who gives a heart
-ART.volontario = (() => {
-  const o = { x: 36, facing: 'right', arms: ['offer', 'down'], hair: 'ponytail', expr: 'very-happy' };
+// volontario / volontaria: someone who gives a heart
+const drawVolontario = (f = false) => {
+  const o = { x: 36, facing: 'right', arms: ['offer', 'down'], hair: f ? 'ponytail' : 'short', extra: f ? 'skirt' : '', expr: 'very-happy' };
   const p = personPoints(o);
   return person({ ...o, prop: heart(p.hand.front.x + 9, p.hand.front.y - 9, 24, { filled: true }) });
-})();
+};
+ART.volontario = drawVolontario(false);
+ART_F.volontario = drawVolontario(true);
 
-// zio: a man bringing a present to a child
-ART.zio = (() => {
-  const o = { x: 26, scale: 0.92, facing: 'right', arms: ['offer', 'down'], hair: 'curly', extra: 'glasses' };
+// zio / zia: friendly adult with glasses offering a large wrapped present
+const drawZio = (f = false) => {
+  const o = { x: 30, scale: 0.96, facing: 'right', arms: ['offer', 'down'], hair: f ? 'long' : 'curly', extra: f ? 'glasses skirt' : 'glasses', expr: 'happy' };
   const p = personPoints(o);
-  return person({ x: 82, scale: 0.86, child: true, facing: 'left', arms: ['offer', 'down'], expr: 'very-happy', hair: 'short' }) +
-    person({ ...o, prop: gift(p.hand.front.x + 6, p.hand.front.y + 7, 16) });
-})();
+  return person(o) + gift(p.hand.front.x + 8, p.hand.front.y + 1, 24);
+};
+ART.zio = drawZio(false);
+ART_F.zio = drawZio(true);
 
-// cugino: two children of the same age linked by a small family tree
-ART.cugino = (() => {
-  // kinship, not play: a tiny family tree. One grandparent's head on top, a bracket
-  // branching down to two children of different families (different hair, no ball:
-  // the ball is the possessive marker of mio/tuo/suo/nostro)
-  const a = { x: 27, scale: 0.74, child: true, facing: 'right', hair: 'short', expr: 'happy' };
-  const b = { x: 73, scale: 0.74, child: true, facing: 'left', hair: 'pigtails', extra: 'skirt', expr: 'happy' };
+// cugino / cugina: two children of the same age linked by a clear family tree under one grandparent
+const drawCugino = (f = false) => {
+  const a = { x: 25, scale: 0.65, child: true, facing: 'right', hair: f ? 'pigtails' : 'short', extra: f ? 'skirt' : '', expr: 'happy' };
+  const b = { x: 75, scale: 0.65, child: true, facing: 'left', hair: f ? 'long' : 'curly', extra: f ? 'skirt' : '', expr: 'happy' };
   const ha = personPoints(a).head, hb = personPoints(b).head;
-  const g = { x: 50, y: 16, r: 10 };
-  const top = ha.y - ha.r - 4, mid = g.y + g.r + 7;
+  const g = { x: 50, y: 20, r: 12 };
+  const top = ha.y - ha.r - 3.5, mid = g.y + g.r + 6.5;
   const tree = polyline([[ha.x, top], [ha.x, mid], [hb.x, mid], [hb.x, top]]) + line(50, g.y + g.r, 50, mid);
-  return tree + head({ ...g, expr: 'happy', hair: 'bald', extra: 'glasses' }) + person(a) + person(b);
-})();
+  return tree + head({ ...g, expr: 'happy', hair: 'bald', extra: 'glasses moustache' }) + person(a) + person(b);
+};
+ART.cugino = drawCugino(false);
+ART_F.cugino = drawCugino(true);
 
-// ragazzo: a teenager with headphones and a phone
-ART.ragazzo = (() => {
-  const o = { x: 46, scale: 0.96, hair: 'short', expr: 'happy', facing: 'right', arms: ['offer', 'down'] };
+// ragazzo / ragazza: a teenager with headphones and a phone
+const drawRagazzo = (f = false) => {
+  const o = { x: 46, scale: 0.96, hair: f ? 'ponytail' : 'short', extra: f ? 'skirt' : '', expr: 'happy', facing: 'right', arms: ['offer', 'down'] };
   const p = personPoints(o), h = p.hand.front;
   return person({ ...o, prop: rect(h.x - 1, h.y - 15, 10, 17, 2.5, W) }) + headphones(p.head);
-})();
+};
+ART.ragazzo = drawRagazzo(false);
+ART_F.ragazzo = drawRagazzo(true);
 
 // signore: hat, moustache, tie
 ART.signore = (() => {
@@ -319,29 +397,33 @@ ART.signora = (() => {
 // chirurgo: cap, mask, gown, clean hands up
 ART.chirurgo = person({ arms: 'up', extra: 'coat cap mask', expr: 'calm' });
 
-// psicologo: an adult and a child talking about feelings (heart in a speech bubble)
-ART.psicologo = (() => {
-  const o = { legs: 'sit', facing: 'right', x: 26, scale: 0.9, hair: 'long', extra: 'glasses', expr: 'calm' };
-  const p = personPoints(o);
-  return chair({ x: (p.seat.back + p.seat.knee.x) / 2, seat: p.seat.y, depth: Math.abs(p.seat.knee.x - p.seat.back) }) + person(o) +
-    person({ x: 76, scale: 0.95, child: true, facing: 'left', expr: 'happy', hair: 'short' }) +
-    speechBubble(56, 18, 30, 22, { tail: 'right' }) + heart(56, 18, 12, { filled: true });
-})();
+// psicologo / psicologa: warm eye-to-eye chat (cozy armchair + child on stool + heart speech bubble)
+const drawPsicologo = (f = false) => {
+  const o = { legs: 'sit', facing: 'right', x: 29, scale: 0.84, arms: ['offer', 'down'], hair: f ? 'long' : 'short', extra: 'glasses', expr: 'calm' };
+  const c = { legs: 'sit', child: true, facing: 'left', x: 75, scale: 0.88, hair: 'short', expr: 'happy' };
+  const p = personPoints(o), pc = personPoints(c);
+  return armchair(p) + person(o) + stool(pc) + person(c) +
+    speechBubble(53, 18, 30, 20, { tail: 'right' }) + heart(53, 18, 11, { filled: true });
+};
+ART.psicologo = drawPsicologo(false);
+ART_F.psicologo = drawPsicologo(true);
 
-// fisioterapista: an adult holding the hands of a child balancing on an exercise ball
-ART.fisioterapista = (() => {
-  const bx = 70, br = 17, ballTop = GROUND - 2 * br;
-  const c0 = { child: true, legs: 'sit', facing: 'left', arms: ['out', 'up'], scale: 0.8, x: bx, hair: 'short', expr: 'very-happy' };
+// fisioterapista (m / f): therapist holding the hand of a joyful child straddling a big exercise ball
+const drawFisioterapista = (f = false) => {
+  const bx = 73, br = 16, ballTop = GROUND - 2 * br;
+  const c0 = { child: true, legs: 'jump', facing: 'front', arms: ['up', 'out'], scale: 0.7, x: bx, hair: 'short', expr: 'very-happy' };
   const p0 = personPoints(c0);
-  const c = { ...c0, x: bx + (bx - p0.seat.x), y: GROUND + (ballTop + 1.5 - p0.seat.y) };
-  const ch = personPoints(c).hand.front;
-  const ball = circle(bx, GROUND - br, br, W) + path(['M', [bx - br * 0.75, GROUND - br * 1.45], 'Q', [bx, GROUND - br * 0.75], [bx + br * 0.75, GROUND - br * 1.45]]);
-  // adult: place so that the front (offer) hand meets the child's hand
-  const a0 = { x: 0, scale: 0.9, facing: 'right', arms: ['offer', 'down'], hair: 'short', extra: 'pyjamas' };
+  const c = { ...c0, y: GROUND - (p0.hip.y - (ballTop + 1)) };
+  const ch = personPoints(c).hand.back;
+  const ball = circle(bx, GROUND - br, br, W) +
+    path(['M', [bx - br * 0.86, GROUND - br * 0.62], 'Q', [bx, GROUND - br * 0.22], [bx + br * 0.86, GROUND - br * 0.62]]);
+  const a0 = { x: 0, scale: 0.9, facing: 'right', arms: ['offer', 'down'], hair: f ? 'ponytail' : 'short', extra: 'pyjamas', expr: 'happy' };
   const ah = personPoints(a0).hand.front;
   const a = { ...a0, x: r1(ch.x - ah.x) };
   return ball + person(c) + person(a);
-})();
+};
+ART.fisioterapista = drawFisioterapista(false);
+ART_F.fisioterapista = drawFisioterapista(true);
 
 // ─────────────────────────── entries ───────────────────────────
 
@@ -354,12 +436,12 @@ const seamBall = (x, y, r) => circle(x, y, r, W) +
 // a big ball standing on the ground beside its owner.
 const groundBall = (x, r = 12) => seamBall(x, GROUND - r, r);
 
-// mio: "me" (hand on chest + arrow to me) with my ball
+// mio: "me" (hand on chest + straight arrow to me) with my ball beside me
 ART.mio = (() => {
-  const o = { x: 36, child: true, scale: 1.12, arms: ['cross', 'down'], expr: 'very-happy', hair: 'short' };
+  const o = { x: 34, child: true, scale: 1.08, arms: ['down', 'hug'], expr: 'very-happy', hair: 'short' };
   const p = personPoints(o);
   return person(o) + groundBall(76, 13) +
-    curvedArrow(86, 22, p.chest.x + 18, p.chest.y - 2, { bend: -0.35, size: 10, filled: true });
+    arrow(88, 56, p.chest.x + 22, 56, { size: 10, filled: true });
 })();
 
 // tuo: I point at you, the ball is beside you
@@ -372,18 +454,22 @@ ART.tuo = (() => {
 // suo: pointing hand → a child with the ball beside them
 ART.suo = pointer(18, 46, 28) + person({ x: 54, child: true, scale: 1.05, hair: 'short', expr: 'happy' }) + groundBall(82, 11);
 
-// nostro: two children both resting a hand on the shared ball between them
+// nostro: two children facing each other, resting their hands cleanly on the shared ball
 ART.nostro = (() => {
-  const a = { x: 24, scale: 0.86, child: true, arms: ['out', 'down'], hair: 'short', expr: 'very-happy' };
-  const b = { x: 76, scale: 0.86, child: true, arms: ['down', 'out'], hair: 'ponytail', extra: 'skirt', expr: 'very-happy' };
-  const pa = personPoints(a);
-  return groundBall(50, Math.max(11, GROUND - pa.hand.front.y - 11)) + person(a) + person(b);
+  const a = { x: 21, scale: 0.84, child: true, facing: 'right', arms: ['offer', 'down'], hair: 'short', expr: 'very-happy' };
+  const b = { x: 79, scale: 0.84, child: true, facing: 'left', arms: ['offer', 'down'], hair: 'ponytail', extra: 'skirt', expr: 'very-happy' };
+  return groundBall(50, 11.5) + person(a) + person(b);
 })();
 
-// bimbo is the colloquial bambino: same picture
+// bimbo / bimba is the colloquial bambino / bambina: same pictures
 ART.bimbo = ART.bambino;
+ART_F.bimbo = ART_F.bambino;
 
-const P = (id, lemma, pos, meta = {}) => ({ id, lemma, pos, category: 'people', svg: ART[id], ...meta });
+const P = (id, lemma, pos, meta = {}) => ({
+  id, lemma, pos, category: 'people', svg: ART[id],
+  ...(ART_F[id] ? { variants: [{ when: { gender: 'f' }, svg: ART_F[id] }] } : {}),
+  ...meta,
+});
 
 export default [
   // personal pronouns

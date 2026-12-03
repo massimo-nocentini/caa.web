@@ -5,6 +5,7 @@ import { makeH, debounce, downloadText, readFileText, setCaret } from './dom.js'
 import { icon } from './icons.js';
 import { buildCells, insertWord } from './cells.js';
 import { stripElements } from './strip.js';
+import { sentenceRoles, roleStripElements } from './roles-view.js';
 import { POS_COLORS } from '../render/symbol.js';
 import { createCellActions } from './actions.js';
 import { createPopover } from './popover.js';
@@ -43,6 +44,7 @@ function shellMarkup() {
     <div class="top-actions">
       <button class="btn" type="button" data-ref="readPageBtn">${icon('speaker')}<span>Leggi pagina</span></button>
       <button class="btn" type="button" data-ref="symbolsBtn" aria-pressed="false" aria-controls="picker">${icon('grid')}<span>Simboli</span></button>
+      <button class="btn btn-roles" type="button" data-ref="rolesBtn" aria-pressed="false" title="Analisi logica: soggetto, predicato e complementi">${icon('roles')}<span>Analisi logica</span></button>
       <button class="btn btn-kid" type="button" data-ref="kidBtn">${icon('child')}<span>Modalità bambino</span></button>
       <div class="menu-wrap">
         <button class="btn" type="button" data-ref="menuBtn" aria-haspopup="menu" aria-expanded="false" aria-controls="main-menu">${icon('menu')}<span>Menu</span></button>
@@ -123,7 +125,7 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
   const inputFor = sid => { const li = liFor(sid); return li && li.querySelector('.sentence-input'); };
 
   function cellsForSentence(s) {
-    return buildCells(s.text, { lexicon: ctx.lexicon, byId: ctx.byId, overrides: s.overrides, showFunctionWords: ctx.settings().showFunctionWords });
+    return buildCells(s.text, { lexicon: ctx.lexicon, byId: ctx.byId, overrides: s.overrides, showFunctionWords: ctx.settings().showFunctionWords, articleSymbols: ctx.settings().articleSymbols });
   }
   function cellsFor(sid) {
     const s = store.sentence(state.pageId, sid);
@@ -166,6 +168,14 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
     root.dataset.size = s.symbolSize;
     root.classList.toggle('poscolor', !!s.posColor);
     root.classList.toggle('stampatello', s.font === 'stampatello');
+    root.classList.toggle('roles-on', !!s.logicalAnalysis);
+    els.rolesBtn.setAttribute('aria-pressed', s.logicalAnalysis ? 'true' : 'false');
+  }
+
+  /** Strip children for a sentence: plain cells, or cells grouped by "analisi logica" role. */
+  function stripChildren(s, cells, { interactive = false } = {}) {
+    if (!ctx.settings().logicalAnalysis || !s.text.trim()) return stripElements(h, cells, { interactive });
+    return roleStripElements(h, cells, sentenceRoles(ctx.lexicon, ctx.byId, s.text, cells), { interactive });
   }
 
   // ------------------------------------------------------------ rendering
@@ -220,7 +230,9 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
     const strip = li.querySelector('.strip');
     const prev = strip.querySelector('button.cell[tabindex="0"]');
     const keep = prev ? prev.dataset.index : null;
-    const cellEls = stripElements(h, cells, { interactive: true });
+    const s = store.sentence(state.pageId, sid);
+    const cellEls = s ? stripChildren(s, cells, { interactive: true }) : [];
+    strip.classList.toggle('has-roles', !!ctx.settings().logicalAnalysis && cellEls.length > 0);
     strip.replaceChildren(...(cellEls.length ? cellEls : [h('span', { class: 'strip-empty', text: 'I simboli compaiono qui mentre scrivi' })]));
     // Roving tabindex: one tab stop per strip, arrows move between its cells.
     const buttons = [...strip.querySelectorAll('button.cell')];
@@ -708,7 +720,7 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
           printNotebook();
           break;
         case 'settings':
-          await settingsDialog(ctx, { onChange: patch => { store.updateSettings(patch); applySettings(); if ('showFunctionWords' in patch) renderSentences(); } });
+          await settingsDialog(ctx, { onChange: patch => { store.updateSettings(patch); applySettings(); if ('showFunctionWords' in patch || 'articleSymbols' in patch || 'logicalAnalysis' in patch) renderSentences(); } });
           break;
         default:
       }
@@ -822,6 +834,15 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
   els.fileInput.addEventListener('change', onFileChosen);
 
   els.readPageBtn.addEventListener('click', readPage);
+  els.rolesBtn.addEventListener('click', () => {
+    flushPending();
+    if (ctx.popover) ctx.popover.close(false);
+    const on = !ctx.settings().logicalAnalysis;
+    store.updateSettings({ logicalAnalysis: on });
+    applySettings();
+    renderSentences();
+    announce(on ? 'Analisi logica attiva' : 'Analisi logica spenta');
+  });
   // A tap (detail > 0) must not focus the search field: it would pop up the keyboard over the grid.
   els.symbolsBtn.addEventListener('click', e => ctx.picker.toggle({ pointer: e.detail > 0 }));
   els.kidBtn.addEventListener('click', () => {
@@ -836,7 +857,7 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
   win.addEventListener('afterprint', () => clearPrintView(ctx));
 
   Object.assign(ctx, {
-    toast, announce, cellsFor, cellsForSentence, cellEl, liFor, flushPending, renderStrip,
+    toast, announce, cellsFor, cellsForSentence, stripChildren, cellEl, liFor, flushPending, renderStrip,
     afterSentenceChange, insertLemma, selectPage, speakSentenceText,
     speakText: text => speakSentenceText(text),
     renderAll, runCommand,

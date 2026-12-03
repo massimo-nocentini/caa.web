@@ -62,15 +62,17 @@ function bodyMap({ back = false, lw = T, expr = true, face = true, arm = armL, h
   ];
   const { x, y, r } = BM.head;
   let headS = circle(x, y, r, W);
-  if (back) headS += path(['M', [x - r, y + 1.5], 'A', `${r} ${r} 0 1 1`, [x + r, y + 1.5], 'Q', [x, y + r * 0.8], [x - r, y + 1.5], 'Z'], K);
-  else if (face) headS += circle(x - 3.7, y - 0.5, 1.5, KN) + circle(x + 3.7, y - 0.5, 1.5, KN) + (expr ? path(['M', [x - 3.6, y + 3.6], 'Q', [x, y + 6.2], [x + 3.6, y + 3.6]], 'stroke-width="2"') : '');
+  if (back) {
+    headS = circle(x - r + 0.5, y + 1, 2.6, W) + circle(x + r - 0.5, y + 1, 2.6, W) + circle(x, y, r, W) +
+      path(['M', [x - r, y + 2], 'A', `${r} ${r} 0 1 1`, [x + r, y + 2], 'Q', [x, y + r * 0.9], [x - r, y + 2], 'Z'], K);
+  } else if (face) headS += circle(x - 3.7, y - 0.5, 1.5, KN) + circle(x + 3.7, y - 0.5, 1.5, KN) + (expr ? path(['M', [x - 3.6, y + 3.6], 'Q', [x, y + 6.2], [x + 3.6, y + 3.6]], 'stroke-width="2"') : '');
   return `<g stroke-width="${lw}">` + tubes(limbs, lw) + path(TORSO, W) + headS + '</g>';
 }
 // highlight pieces on the body map
 const BMH = {
   armL: () => solid(armL, BM.armW),
   legL: () => solid(legL, BM.legW),
-  kneeL: () => circle(legL[1][0], legL[1][1], BM.legW / 2 + STROKE + 2, KN),
+  joint: (x, y, r = 6) => circle(x, y, r + 2.2, 'fill="#fff" stroke="none"') + circle(x, y, r, KN),
 };
 
 // ───────────────────────── template 2: bust (head + shoulders) ─────────────────────────
@@ -140,11 +142,21 @@ const TOES = path(['M', [83, 77], 'Q', [79, 81], [81, 85]]) + path(['M', [75.5, 
 
 // ───────────────────────── individual drawings ─────────────────────────
 
+/** Small solid arrow with white halo so it reads crisply even when crossing a thin context line. */
+const haloPointer = (x1, y1, x2, y2) =>
+  `<g stroke="#fff" stroke-width="${STROKE + 4.5}">${line(x1, y1, x2, y2)}</g>` + pointer(x1, y1, x2, y2);
+
 const svgTesta = (() => {
-  const { hx, hy, hr } = CB;
-  const hairS = path(['M', [hx - hr - 0.5, hy - 1], 'C', [hx - hr - 2, hy - hr * 1.5], [hx + hr + 2, hy - hr * 1.5], [hx + hr + 0.5, hy - 1],
-    'Q', [hx + 8, hy - 9], [hx + 2, hy - 10], 'Q', [hx - 8, hy - 10], [hx - hr - 0.5, hy - 1], 'Z'], K);
-  return closeBust({ headBold: true, hairS }) + pointer(94, 27, 76, 27);
+  // Natural bust proportions (normal neck, big bold head) shifted slightly left so the pointer sits cleanly on the right
+  const hx = 43, hy = 34, hr = 21.5;
+  const neck = rect(hx - 6.5, 51, 13, 17, 0, W);
+  const sh = path(['M', [hx - 6.5, 65], 'L', [22, 65.8], 'Q', [10, 67], [9, 82], 'L', [8.5, 93], 'L', [77.5, 93], 'L', [77, 82],
+    'Q', [76, 67], [64, 65.8], 'L', [hx + 6.5, 65], 'Z'], W);
+  const ears = circle(hx - hr + 0.5, hy + 2, 4, W) + circle(hx + hr - 0.5, hy + 2, 4, W);
+  const face = circle(hx - 7.5, hy - 1, 2.4, KN) + circle(hx + 7.5, hy - 1, 2.4, KN) +
+    path(['M', [hx - 6.5, hy + 7.5], 'Q', [hx, hy + 12.5], [hx + 6.5, hy + 7.5]]);
+  return thin(neck + sh + ears) + `<g stroke-width="${STROKE + 1.5}">${circle(hx, hy, hr, W)}</g>` +
+    thin(face) + pointer(94, hy, hx + hr + 5, hy);
 })();
 
 const svgFaccia = (() => {
@@ -241,7 +253,15 @@ const svgGola = (() => {
 const svgSpalla = bust({}) + path(['M', [42, 46.2], 'L', [33, 46.6], 'Q', [16, 47.6], [15, 64], 'L', [15, 70], 'L', [26, 70],
   'L', [26, 65], 'Q', [27.5, 54], [42, 53], 'Z'], K);
 
-const svgPetto = bust({}) + ellipse(50, 62, 17, 8.5, KN);
+const svgPetto = (() => {
+  // Bust shifted slightly left with an anatomical upper-chest highlight (open diagonal hatching, never a black hole) + pointer
+  const dx = -5, cx = 50 + dx;
+  const zone = path(['M', [cx - 20.5, 53], 'Q', [cx - 10, 50.5], [cx, 53.5], 'Q', [cx + 10, 50.5], [cx + 20.5, 53],
+    'Q', [cx + 21.5, 64], [cx + 18, 73.5], 'Q', [cx, 77], [cx - 18, 73.5], 'Q', [cx - 21.5, 64], [cx - 20.5, 53], 'Z'], W);
+  const inside = (x, y) => Math.abs(x - cx) < 19.2 - Math.max(0, y - 62) * 0.16 && y > 53.5 && y < 74 - 0.006 * (x - cx) ** 2;
+  return `<g transform="translate(${dx} 0)">${bust({})}</g>` + zone +
+    hatch(inside, [cx - 21, 52, cx + 21, 76], 9.2, 2.3) + haloPointer(95, 63, cx + 23.5, 63);
+})();
 
 const svgCuore = bust({}) + heart(59, 65, 25, { filled: true });
 
@@ -254,21 +274,78 @@ const svgPolmone = (() => {
 
 const svgBraccio = bodyMap() + BMH.armL() + thin(circle(BM.hand[0], BM.hand[1], BM.handW / 2, W));
 const ARM_HIP = [[35, 36], [20.5, 46.5], [30.5, 56.5]];
-const svgGomito = bodyMap({ arm: ARM_HIP, handAt: [33, 59] }) + circle(ARM_HIP[1][0], ARM_HIP[1][1], BM.armW / 2 + STROKE + 2, KN);
+const svgGomito = (() => {
+  const dx = 11;
+  const ex = ARM_HIP[1][0] + dx, ey = ARM_HIP[1][1];
+  return `<g transform="translate(${dx} 0)">${bodyMap({ arm: ARM_HIP, handAt: [33, 59] })}</g>` +
+    BMH.joint(ex, ey, 6) + pointer(6, ey, ex - 10, ey);
+})();
 const svgGamba = bodyMap() + BMH.legL() + thin(tubes([{ pts: [legL[2], ...BM.foot], w: BM.footW }]));
-const svgGinocchio = bodyMap() + BMH.kneeL();
-const svgPancia = bodyMap() + ellipse(50, 50, 12, 8.5, KN) + circle(50, 51.5, 1.6, 'fill="#fff" stroke="none"');
+const svgGinocchio = (() => {
+  const dx = 6;
+  const kx = legL[1][0] + dx, ky = legL[1][1];
+  return `<g transform="translate(${dx} 0)">${bodyMap()}</g>` +
+    BMH.joint(kx, ky, 6.2) + pointer(9, ky, kx - 11, ky);
+})();
+const svgPancia = (() => {
+  // Mid-length front body (head + chest + rounded belly + hips/upper thighs, arms angled gently out)
+  // so the tummy is generous, clear at 56px, and clearly BELOW the chest (petto) and ABOVE the legs
+  const cx = 44;
+  const head = circle(cx, 17, 10.5, W) + circle(cx - 3.6, 16.5, 1.5, KN) + circle(cx + 3.6, 16.5, 1.5, KN) +
+    path(['M', [cx - 3.5, 20.5], 'Q', [cx, 23], [cx + 3.5, 20.5]], 'stroke-width="2"');
+  const neck = rect(cx - 4.5, 25, 9, 9, 0, W);
+  const arms = tubes([
+    { pts: [[cx - 16, 36], [cx - 25.5, 45.5], [cx - 28.5, 54]], w: 6.2 },
+    { pts: [[cx + 16, 36], [cx + 25.5, 45.5], [cx + 28.5, 54]], w: 6.2 },
+    { pts: [[cx - 29, 55.5], [cx - 28.95, 55.5]], w: 8.6 },
+    { pts: [[cx + 29, 55.5], [cx + 28.95, 55.5]], w: 8.6 },
+  ], T);
+  const legs = path(['M', [cx - 17, 74], 'L', [cx - 17.5, 92], 'L', [cx - 3, 92], 'L', [cx - 3, 79], 'L', [cx + 3, 79],
+    'L', [cx + 3, 92], 'L', [cx + 17.5, 92], 'L', [cx + 17, 74], 'Z'], W);
+  const torso = path(['M', [cx - 13, 32], 'Q', [cx - 20, 32.5], [cx - 20, 41], 'L', [cx - 19, 64],
+    'Q', [cx - 19, 76], [cx - 11, 76], 'L', [cx + 11, 76], 'Q', [cx + 19, 76], [cx + 19, 64],
+    'L', [cx + 20, 41], 'Q', [cx + 20, 32.5], [cx + 13, 32], 'Z'], W);
+  // generous rounded tummy highlight on the lower torso (open hatching, no cluttered dot inside)
+  const by = 60.5, rx = 16, ry = 12;
+  const inside = (x, y) => ((x - cx) / (rx - 1.8)) ** 2 + ((y - by) / (ry - 1.8)) ** 2 < 1;
+  return thin(neck + arms + legs + torso + head) + ellipse(cx, by, rx, ry, W) +
+    hatch(inside, [cx - rx, by - ry, cx + rx, by + ry], 8.6, 2.3) + haloPointer(94, by, cx + rx + 4, by);
+})();
 const svgStomaco = (() => {
   const pipe = path(['M', [48.5, 44], 'Q', [49, 54], [53, 60]], `stroke-width="${STROKE + 1.5}"`);
   const bag = path(['M', [50, 57], 'C', [58, 52], [72, 54], [73, 66], 'C', [74, 80], [62, 88], [50, 87], 'C', [38, 86], [33, 80], [37, 75],
     'C', [41, 71], [46, 77], [53, 74], 'C', [60, 71], [58, 64], [50, 57], 'Z'], K);
   return bust({}) + pipe + bag;
 })();
-const svgSchiena = bodyMap({ back: true }) + path(['M', [torsoX(35), 35], 'L', [mx(torsoX(35)), 35], 'L', [mx(torsoX(53)), 53], 'L', [torsoX(53), 53], 'Z'], K) +
-  `<g stroke="#fff" stroke-width="2.2">${[38, 42.5, 47, 51.5].map(yy => line(50, yy - 1.4, 50, yy + 1.4)).join('')}</g>`;
+const svgSchiena = (() => {
+  // Back-view body map (shifted slightly left) with clean open-hatched back zone (not a black vest) + pointer
+  const dx = -5;
+  const x0 = 50 + dx;
+  const zone = path(['M', [x0 - 14.5, 36], 'Q', [x0, 34.5], [x0 + 14.5, 36], 'L', [x0 + 12.5, 55.5], 'Q', [x0, 57], [x0 - 12.5, 55.5], 'Z'], W);
+  const inside = (x, y) => {
+    const hw = 13.5 - (y - 36) / 19.5 * 2;
+    return y > 37 && y < 54.5 && Math.abs(x - x0) < hw - 1.5;
+  };
+  return `<g transform="translate(${dx} 0)">${bodyMap({ back: true })}</g>` +
+    zone + hatch(inside, [x0 - 15, 35, x0 + 15, 57], 8.8, 2.2) +
+    haloPointer(94, 46, x0 + 18.5, 46);
+})();
 const svgSedere = (() => {
-  const cheek = sd => path(['M', [50, 49], 'Q', [50 + sd * 19, 46], [50 + sd * 19, 59], 'Q', [50 + sd * 18.5, 69.5], [50 + sd * 9, 69.5], 'Q', [50, 69.5], [50, 60], 'Z'], K);
-  return bodyMap({ back: true }) + cheek(-1) + cheek(1) + `<g stroke="#fff" stroke-width="2">${line(50, 54, 50, 67)}</g>`;
+  // Friendly chunky standing figure in side profile (facing right, matching kit/bodyMap weight):
+  // rounded rear bottom curve clearly highlighted with open hatching + bold pointer (never black shorts)
+  const head = circle(62, 17, 11.5, W) +
+    path(['M', [51, 16], 'C', [50.5, 6], [67, 4], [72, 12], 'Q', [63, 10.5], [56, 15], 'Q', [54, 21.5], [51, 16], 'Z'], K) +
+    circle(67.2, 16.5, 1.7, KN) + path(['M', [67, 22], 'Q', [70.5, 22.8], [72, 20.5]], 'stroke-width="2"');
+  const neck = rect(58, 26, 8, 8, 0, W);
+  const leg = path(['M', [54.5, 62], 'L', [54.5, 88.5], 'Q', [54.5, 92], [58, 92], 'L', [74, 92], 'Q', [77.5, 92], [77.5, 88.5],
+    'Q', [77.5, 85.5], [71, 85], 'L', [67.5, 84], 'L', [67.5, 62], 'Z'], W);
+  const body = path(['M', [54, 32], 'L', [66.5, 32], 'Q', [71.5, 33], [71.5, 41], 'L', [70.5, 57], 'Q', [70, 66.5], [66, 68],
+    'L', [52, 68], 'C', [42, 68], [41, 53], [49, 49.5], 'L', [50, 39], 'Q', [50.5, 32], [54, 32], 'Z'], W);
+  const arm = tubes([{ pts: [[63, 38.5], [65, 49], [67, 58]], w: 5.8 }], T);
+  const butt = path(['M', [52.5, 50], 'C', [42, 52], [41.5, 68], [53, 68.5], 'Q', [61, 67.5], [60, 58.5], 'Q', [59.5, 50.5], [52.5, 50], 'Z'], W);
+  const inside = (x, y) => ((x - 51.5) / 7.2) ** 2 + ((y - 59.5) / 7.8) ** 2 < 1;
+  return thin(neck + leg + body + arm + head) + butt + hatch(inside, [42, 50, 62, 70], 7.8, 2.2) +
+    pointer(10, 59.5, 37, 59.5);
 })();
 
 const svgPiede = bold(path(FOOT, W)) + TOES;
@@ -299,16 +376,27 @@ const svgPolso = (() => {
 })();
 
 const svgPelle = (() => {
-  // a forearm and hand (thin), the magnifying glass shows the skin close up: pores and little hairs
-  const arm = thin(path(['M', [6, 58.5], 'L', [40, 61.8], 'M', [6, 79], 'L', [40, 75]]) + hand({ x: 66, y: 70, size: 50, kind: 'open', rot: 90 }));
-  const cx = 28, cy = 53, r = 18.5;
-  const lens = `<g stroke-width="${STROKE + 1.5}">${circle(cx, cy, r, W)}</g>`;
-  // pores (dots) and little hairs growing out of some of them, all slanting the same way
-  const pores = [[-9, -9], [3, -11], [11, -2], [-2, 1], [6, 10], [-11, 5], [-3, 12]];
-  const dots = pores.map(p => circle(cx + p[0], cy + p[1], 1.8, KN)).join('');
-  const hairs = [0, 2, 4, 5].map(i => line(cx + pores[i][0], cy + pores[i][1], cx + pores[i][0] + 5, cy + pores[i][1] - 6)).join('');
-  const handle = `<g stroke-width="8">${line(cx + r * 0.72, cy - r * 0.72, cx + r * 0.72 + 12, cy - r * 0.72 - 13)}</g>`;
-  return arm + lens + dots + thin(hairs) + handle;
+  // Natural side-view pinching hand (LIS/ASL gesture for "skin") coming gently from upper-left
+  // to lift a smooth soft fold of skin on the back of a clean forearm + hand
+  const foreBottom = path(['M', [6, 86], 'L', [46, 83]]);
+  const h = hand({ x: 70, y: 76, size: 44, kind: 'open', rot: 90 });
+  // Smooth continuous upper forearm skin surface with the lifted fold in bold
+  const skinMask = path(['M', [6, 68.5], 'L', [22, 68.5], 'Q', [31, 68], [35.5, 55.5], 'Q', [39.5, 48.5], [43.5, 55.5],
+    'Q', [48, 68], [58, 68.5], 'L', [58, 72], 'L', [6, 72], 'Z'], 'fill="#fff" stroke="none"');
+  const skinFold = path(['M', [6, 68], 'L', [22, 68], 'Q', [31, 67.5], [35.5, 55.5], 'Q', [39.5, 49], [43.5, 55.5],
+    'Q', [48, 67.5], [56, 68]]);
+  const foreTopRight = path(['M', [55, 68], 'L', [62, 68]]);
+  // Natural angled hand from upper-left: smooth wrist, opposable thumb (left), arching index finger (right),
+  // and curled back-finger bump so it unmistakably reads as a friendly cartoon hand
+  const curled = path(['M', [45, 23], 'Q', [56.5, 24], [58.5, 32], 'Q', [59.5, 39], [52, 41], 'L', [46, 37]], W);
+  const pinchHand = path([
+    'M', [19, 18], 'Q', [21, 25], [21, 31], 'Q', [20, 42], [25.5, 50.5], 'Q', [29.5, 56], [34.5, 55.5],
+    'Q', [37.5, 55], [37, 51.5], 'Q', [36, 48], [31.5, 44.5], 'Q', [30.5, 39.5], [34.5, 36],
+    'Q', [41, 34.5], [45.5, 39.5], 'Q', [47.5, 44], [43, 49.5], 'Q', [41, 52.5], [44, 55.5],
+    'Q', [48.5, 57], [52, 49.5], 'Q', [55.5, 40.5], [51.5, 30.5], 'Q', [47.5, 23], [37.5, 18.5], 'L', [34, 15],
+  ], W);
+  const knuckleLine = path(['M', [49, 32], 'Q', [54.5, 33], [54.5, 37]]);
+  return thin(foreBottom + foreTopRight + h + curled + pinchHand + knuckleLine) + skinMask + bold(skinFold);
 })();
 const svgOsso = `<g transform="rotate(-30 50 50)">${path(['M', [28, 43], 'L', [72, 43], 'A', '9 9 0 1 1', [82, 50], 'A', '9 9 0 1 1', [72, 57],
   'L', [28, 57], 'A', '9 9 0 1 1', [18, 50], 'A', '9 9 0 1 1', [28, 43], 'Z'], W)}</g>`;
@@ -334,14 +422,21 @@ const svgCacca = (() => {
   return s + folds + stink;
 })();
 const svgCorpo = bodyMap({ lw: STROKE });
-// navel: a small black dot on the belly of the body map, with a pointer
 const svgOmbelico = (() => {
-  // zoomed tummy: the torso from the chest to the shorts, a big navel in the middle
-  const torso = path(['M', [16, 6], 'Q', [19, 30], [23, 46], 'Q', [25, 58], [22, 70], 'L', [78, 70], 'Q', [75, 58], [77, 46], 'Q', [81, 30], [84, 6]], W);
-  const shorts = path(['M', [22, 68], 'L', [78, 68], 'L', [81, 94], 'L', [19, 94], 'Z'], W) + line(21, 75, 79, 75) + line(50, 75, 50, 94);
-  const nipples = circle(33, 14, 2, KN) + circle(67, 14, 2, KN);
-  const navel = bold(circle(50, 44, 5.5, W)) + circle(50, 44.6, 2, KN);
-  return thin(torso + shorts + nipples) + navel + pointer(93, 30, 60, 40);
+  // Friendly zoomed tummy between a lifted t-shirt hem above and shorts waistband below,
+  // with a large, unmistakable swirl belly button + pointer (no awkward nipple dots or tiny speck)
+  const dx = -5, cx = 50 + dx;
+  const torso = path(['M', [cx - 27, 22], 'Q', [cx - 24, 44], [cx - 23, 56], 'Q', [cx - 24, 65], [cx - 26, 72],
+    'L', [cx + 26, 72], 'Q', [cx + 24, 65], [cx + 23, 56], 'Q', [cx + 24, 44], [cx + 27, 22], 'Z'], W);
+  // lifted t-shirt hem at the top (so it immediately reads as a child's tummy)
+  const shirt = path(['M', [cx - 32, 7], 'L', [cx - 29, 25], 'Q', [cx, 16], [cx + 29, 25], 'L', [cx + 32, 7]], W);
+  // shorts/pants waistband at the bottom
+  const shorts = path(['M', [cx - 26, 71], 'L', [cx + 26, 71], 'L', [cx + 29, 93], 'L', [cx - 29, 93], 'Z'], W) +
+    line(cx - 27, 78, cx + 27, 78) + line(cx, 78, cx, 93);
+  // big bold unmistakable belly button (outer dimple + clean inner swirl, crisp at 56px)
+  const outer = ellipse(cx, 49, 8.5, 9.5, W);
+  const swirl = path(['M', [cx - 3.5, 47.5], 'C', [cx - 3.5, 43.5], [cx + 4, 43.5], [cx + 4, 49], 'C', [cx + 4, 54], [cx - 2.5, 54.5], [cx - 1.5, 50]]);
+  return thin(torso + shirt + shorts) + bold(outer) + swirl + pointer(94, 49, cx + 14, 49);
 })();
 const svgCervello = (() => {
   const headS = thin(circle(50, 54, 38, W) + circle(37, 68, 2.6, KN) + circle(63, 68, 2.6, KN) + path(['M', [43, 78], 'Q', [50, 82], [57, 78]]));
@@ -358,24 +453,37 @@ const svgLabbro = (() => {
   return lo + up;
 })();
 const svgGuancia = (() => {
-  // rosy cheek: bold oval under the eye, hatched (same "area" language as fronte)
-  const cx = F.x + 20, cy = F.y + 7, rx = 10.5, ry = 7.5;
-  const inside = (x, y) => ((x - cx) / (rx - 2.8)) ** 2 + ((y - cy) / (ry - 2.8)) ** 2 < 1;
-  return bigFace({}) + bold(ellipse(cx, cy, rx, ry, W)) + hatch(inside, [cx - rx, cy - ry, cx + rx, cy + ry], 7.5);
+  // Big friendly face shifted slightly left; bold open-hatched oval on the right cheek + crisp pointer
+  const x = 44, y = 52, r = 34;
+  const o = [circle(x - r + 1, y + 3, 6, W), circle(x + r - 1, y + 3, 6, W), circle(x, y, r, W),
+    circle(x - 12, y - 5, 3, KN), circle(x + 12, y - 5, 3, KN),
+    path(['M', [x - 18, y - 14], 'Q', [x - 12, y - 17.5], [x - 6, y - 14]]),
+    path(['M', [x + 6, y - 14], 'Q', [x + 12, y - 17.5], [x + 18, y - 14]]),
+    path(['M', [x - 3, y + 6.5], 'Q', [x, y + 9], [x + 3, y + 6.5]]),
+    path(['M', [x - 8, y + 16.5], 'Q', [x, y + 22], [x + 8, y + 16.5]])];
+  const cx = x + 18.5, cy = y + 6.5, rx = 9.5, ry = 7;
+  const inside = (px, py) => ((px - cx) / (rx - 2)) ** 2 + ((py - cy) / (ry - 2)) ** 2 < 1;
+  return thin(o.join('')) + ellipse(cx, cy, rx, ry, W) +
+    hatch(inside, [cx - rx, cy - ry, cx + rx, cy + ry], 8.2, 2.1) +
+    haloPointer(95, cy, cx + rx + 3, cy);
 })();
 const svgFronte = (() => {
-  // features sit lower than in bigFace so the forehead is a wide empty band
-  // between the hair and the brows; the pointer touches it
-  const { x, y, r } = F;
-  const hl = y - 19, hx = Math.sqrt(r * r - 19 * 19);
-  const hairS = path(['M', [x - hx - 0.6, hl], 'A', `${r + 1} ${r + 1} 0 0 1`, [x + hx + 0.6, hl],
-    'Q', [x + 18, y - 28], [x, y - 25], 'Q', [x - 18, y - 28], [x - hx - 0.6, hl], 'Z'], K);
-  const browY = y - 4;
-  const o = [circle(x - r + 1, y + 7, 6.5, W), circle(x + r - 1, y + 7, 6.5, W), circle(x, y, r, W), hairS,
-    circle(x - 13, y + 5, 3.2, KN), circle(x + 13, y + 5, 3.2, KN),
-    path(['M', [x - 19, browY], 'Q', [x - 13, browY - 3.5], [x - 7, browY]]), path(['M', [x + 7, browY], 'Q', [x + 13, browY - 3.5], [x + 19, browY]]),
-    path(['M', [x - 3.5, y + 14], 'Q', [x, y + 16.5], [x + 3.5, y + 14]]), path(['M', [x - 10, y + 22], 'Q', [x, y + 27], [x + 10, y + 22]])];
-  return thin(o.join('')) + pointer(95, 32, 66, 32);
+  // Big friendly face shifted slightly left with lowered features (generous forehead space, no competing black hair),
+  // clean open-hatched forehead band + crisp pointer
+  const x = 44, y = 53, r = 34;
+  const browY = y - 1;
+  const o = [circle(x - r + 1, y + 6, 6, W), circle(x + r - 1, y + 6, 6, W), circle(x, y, r, W),
+    circle(x - 12, y + 7.5, 3, KN), circle(x + 12, y + 7.5, 3, KN),
+    path(['M', [x - 18, browY], 'Q', [x - 12, browY - 3.5], [x - 6, browY]]),
+    path(['M', [x + 6, browY], 'Q', [x + 12, browY - 3.5], [x + 18, browY]]),
+    path(['M', [x - 3, y + 15.5], 'Q', [x, y + 18], [x + 3, y + 15.5]]),
+    path(['M', [x - 9, y + 23.5], 'Q', [x, y + 28], [x + 9, y + 23.5]])];
+  const fcx = x, fcy = y - 16, rx = 19, ry = 7;
+  const band = ellipse(fcx, fcy, rx, ry, W);
+  const inside = (px, py) => ((px - fcx) / (rx - 2.2)) ** 2 + ((py - fcy) / (ry - 2)) ** 2 < 1;
+  return thin(o.join('')) + band +
+    hatch(inside, [fcx - rx, fcy - ry, fcx + rx, fcy + ry], 8.6, 2.2) +
+    haloPointer(95, fcy, fcx + rx + 3, fcy);
 })();
 
 // ───────────────────────── entries ─────────────────────────

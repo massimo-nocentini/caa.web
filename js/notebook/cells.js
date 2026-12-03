@@ -27,7 +27,7 @@ function safeAnalyze(lexicon, text) {
  * @returns {Cell[]} Cell = { key, index, start, end, text, label, kind, role, entry, features,
  *   override, alternatives, textOnly, functionWord, hidden, rewritable, match }
  */
-export function buildCells(text, { lexicon, byId, overrides = {}, showFunctionWords = true } = {}) {
+export function buildCells(text, { lexicon, byId, overrides = {}, showFunctionWords = true, articleSymbols = true } = {}) {
   const tokens = safeAnalyze(lexicon, text);
   const keys = tokenKeys(tokens);
   const cells = [];
@@ -41,14 +41,14 @@ export function buildCells(text, { lexicon, byId, overrides = {}, showFunctionWo
       cells.push(cell);
       return;
     }
-    const cell = cellForToken(t, index, keys[index], { byId, overrides, showFunctionWords });
+    const cell = cellForToken(t, index, keys[index], { byId, overrides, showFunctionWords, articleSymbols });
     cells.push(cell);
     if (!cell.hidden) lastVisible = cell;
   });
   return cells;
 }
 
-function cellForToken(t, index, key, { byId, overrides, showFunctionWords }) {
+function cellForToken(t, index, key, { byId, overrides, showFunctionWords, articleSymbols = true }) {
   const override = (overrides && overrides[key]) || null;
   const matches = (t.matches || []).filter(m => byId && byId.has(m.entryId));
   const alternatives = [...new Map(matches.map(m => [m.entryId, byId.get(m.entryId)])).values()];
@@ -69,7 +69,9 @@ function cellForToken(t, index, key, { byId, overrides, showFunctionWords }) {
   // Object/reflexive clitics with no symbol of their own (si, lo, l', gli, ne, ce…) are
   // function words shown as text, like articles and auxiliaries.
   const clitic = t.kind === 'word' && !matches.length && CLITICS.has(normalizeWord(t.text));
-  const functionWord = !userPicked && (ROLE_FUNCTION.has(t.role) || (entry && entry.noSymbol) ||
+  // Articles get their own symbol (gender × number) unless the setting turns it off.
+  const articleSymbol = t.role === 'article' && articleSymbols && !!entry && entry.pos === 'art';
+  const functionWord = !userPicked && !articleSymbol && (ROLE_FUNCTION.has(t.role) || (entry && entry.noSymbol) ||
     (t.role === 'neg' && !entry) || clitic);
   const textOnly = (forced && !entry) || functionWord;
   return {

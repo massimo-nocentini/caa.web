@@ -14,6 +14,8 @@ export const DEFAULT_SETTINGS = Object.freeze({
   symbolSize: 'M',
   posColor: true,
   showFunctionWords: true,
+  articleSymbols: true,
+  logicalAnalysis: false,
   font: 'stampatello',
   speechRate: 0.9,
   voice: '',
@@ -147,6 +149,8 @@ function cleanSettings(s) {
   if (SYMBOL_SIZES.includes(s.symbolSize)) out.symbolSize = s.symbolSize;
   if (typeof s.posColor === 'boolean') out.posColor = s.posColor;
   if (typeof s.showFunctionWords === 'boolean') out.showFunctionWords = s.showFunctionWords;
+  if (typeof s.articleSymbols === 'boolean') out.articleSymbols = s.articleSymbols;
+  if (typeof s.logicalAnalysis === 'boolean') out.logicalAnalysis = s.logicalAnalysis;
   if (s.font === 'stampatello' || s.font === 'normale') out.font = s.font;
   const r = Number(s.speechRate);
   if (Number.isFinite(r) && r >= 0.3 && r <= 2) out.speechRate = r;

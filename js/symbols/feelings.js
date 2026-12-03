@@ -4,8 +4,8 @@
 // Grammar markers (plural copies, tense arrows, red negation bar) are added by
 // js/render/symbol.js — never drawn here.
 import {
-  GROUND, person, personPoints, head, hand, arrow, motionLines,
-  thoughtBubble, drop, star, sparkle, questionMark, check, plusSign, zzz,
+  GROUND, person, personPoints, head, hand, arrow, curvedArrow, motionLines,
+  thoughtBubble, drop, star, sparkle, questionMark, check, cross, plusSign, zzz,
   heart, r1, path, circle, ellipse, line, polyline, rect,
 } from './kit.js';
 
@@ -79,15 +79,6 @@ function jar(x0, x1, top, bottom) {
 
 /** Balls (white circles) at the given centres. */
 const balls = (pts, r = 5.6) => pts.map(([x, y]) => circle(x, y, r, W)).join('');
-
-/** A packed pile of balls on y=base: rows of n, n-1, … balls, centred on x. */
-function pile(x, base, rows, r = 6) {
-  const pts = [], d = 2 * r + 1;
-  rows.forEach((n, j) => {
-    for (let i = 0; i < n; i++) pts.push([x + (i - (n - 1) / 2) * d, base - r - j * (d * 0.87)]);
-  });
-  return balls(pts, r);
-}
 
 /** Simple T-shirt centred on x, top (neck) at y. */
 function shirt(x = 50, y = 22, w = 64, h = 64) {
@@ -198,13 +189,28 @@ S.felice = head({ x: 50, y: 48, r: 36, expr: 'very-happy' }) + sparkle(17, 84, 7
 S.triste = head({ x: 50, y: 52, r: 37, expr: 'sad' }) + drop(30, 66, 11, { filled: true });
 S.arrabbiato = (() => {
   // angry face with steam puffs blowing out of both sides of the head
-  const hx = 50, hy = 58, r = 29;
+  const hx = 50, hy = 58, r = 27;
   // "fumo dalle orecchie": a puff at ear level on each side, plus two short motion strokes
-  const steam = s => puff(hx + s * (r + 10), hy - 22, 0.68) + line(hx + s * (r - 1), hy - 9, hx + s * (r + 5), hy - 14) + line(hx + s * (r + 3), hy - 1, hx + s * (r + 10), hy - 3);
+  const steam = s => puff(hx + s * (r + 7.5), hy - 22, 0.62) + line(hx + s * (r - 1), hy - 9, hx + s * (r + 4.5), hy - 14) + line(hx + s * (r + 2.5), hy - 1, hx + s * (r + 9), hy - 3);
   return head({ x: hx, y: hy, r, expr: 'angry' }) + steam(-1) + steam(1);
 })();
 S.spaventato = head({ x: 50, y: 54, r: 31, expr: 'scared' }) + motionLines(50, 54, { kind: 'shake', w: 36, n: 2 });
-S.calmo = head({ x: 50, y: 52, r: 37, expr: 'calm' });
+S.calmo = (() => {
+  // child sitting cross-legged calmly with hands resting on knees + gentle slow waves
+  const legPath = d => path(['M', [50 - d * 7, 74], 'Q', [50 - d * 24, 78], [50 - d * 22, 85], 'Q', [50 - d * 19, 89], [50 + d * 2, 87]], 'stroke-width="13"');
+  const legPathW = d => path(['M', [50 - d * 7, 74], 'Q', [50 - d * 24, 78], [50 - d * 22, 85], 'Q', [50 - d * 19, 89], [50 + d * 2, 87]], 'stroke="#fff" stroke-width="6"');
+  const legs = legPath(1) + legPath(-1) + legPathW(1) + legPathW(-1);
+  const armPts = [[[39, 55], [30, 66], [30, 77]], [[61, 55], [70, 66], [70, 77]]];
+  const handDots = [[30, 77], [70, 77]];
+  const arms = armPts.map(p => polyline(p, 'stroke-width="11"')).join('') +
+    handDots.map(([x, y]) => polyline([[x, y], [x + 0.1, y]], 'stroke-width="13"')).join('') +
+    armPts.map(p => polyline(p, 'stroke="#fff" stroke-width="4"')).join('') +
+    handDots.map(([x, y]) => polyline([[x, y], [x + 0.1, y]], 'stroke="#fff" stroke-width="6"')).join('');
+  const torso = path(['M', [39, 75], 'L', [37, 56], 'Q', [37, 51], [43, 51], 'L', [57, 51], 'Q', [63, 51], [63, 56], 'L', [61, 75], 'Z'], W);
+  const wave = (x, y, s) => path(['M', [x, y], 'Q', [x + s * 6, y - 4], [x + s * 12, y], 'Q', [x + s * 15, y + 2], [x + s * 18, y]]);
+  return line(18, GROUND, 82, GROUND) + legs + torso + arms + head({ x: 50, y: 31, r: 16.5, expr: 'calm', hair: 'short' }) +
+    wave(8, 34, 1) + wave(10, 46, 1) + wave(92, 34, -1) + wave(90, 46, -1);
+})();
 S.stanco = (() => {
   // tired face + nearly empty battery
   const bx = 32, by = 80;
@@ -254,18 +260,34 @@ S.coraggioso = (() => {
   return cape + person(o) + star(p.chest.x, p.chest.y + 4, 7, { filled: true });
 })();
 S.paura = (() => {
-  // both hands pressed to the cheeks, big eyes, trembling (the "fright" gesture)
-  const o = { child: true, scale: 1.12, arms: ['chin', 'chin'], expr: 'scared', hair: 'curly' };
-  const p = personPoints(o);
-  return person(o) + motionLines(50, p.head.y + 4, { kind: 'shake', w: 26, n: 2 }) + motionLines(50, p.hip.y + 6, { kind: 'shake', w: 22, n: 1 });
+  // scared child with both hands raised clearly beside the cheeks + trembling lines
+  const legPts = [[[45, 72], [44, 88], [40, 88]], [[55, 72], [56, 88], [60, 88]]];
+  const legs = legPts.map(p => polyline(p, 'stroke-width="12"')).join('') +
+    legPts.map(p => polyline(p, 'stroke="#fff" stroke-width="5"')).join('');
+  const armPts = [[[38, 53], [24, 60], [29, 43]], [[62, 53], [76, 60], [71, 43]]];
+  const handDots = [[29, 43], [71, 43]];
+  const arms = armPts.map(p => polyline(p, 'stroke-width="11"')).join('') +
+    handDots.map(([x, y]) => polyline([[x, y], [x + 0.1, y]], 'stroke-width="13.5"')).join('') +
+    armPts.map(p => polyline(p, 'stroke="#fff" stroke-width="4"')).join('') +
+    handDots.map(([x, y]) => polyline([[x, y], [x + 0.1, y]], 'stroke="#fff" stroke-width="6.5"')).join('');
+  const torso = path(['M', [39, 73], 'L', [37, 54], 'Q', [37, 49], [43, 49], 'L', [57, 49], 'Q', [63, 49], [63, 54], 'L', [61, 73], 'Z'], W);
+  return legs + torso + head({ x: 50, y: 30, r: 15.5, expr: 'scared', hair: 'curly' }) + arms +
+    motionLines(50, 30, { kind: 'shake', w: 28, n: 2 }) + motionLines(50, 74, { kind: 'shake', w: 20, n: 1 });
 })();
 S.malato = (() => {
-  // sick face with a wet cloth folded on the forehead, one drop dripping from it.
-  // No thermometer: that is reserved for febbre / termometro.
-  const hx = 50, hy = 56, r = 33;
-  const cloth = path(['M', [hx - 25, hy - 27], 'Q', [hx, hy - 34], [hx + 25, hy - 27], 'L', [hx + 29, hy - 11], 'Q', [hx, hy - 21], [hx - 29, hy - 11], 'Z'], W) +
-    path(['M', [hx - 26, hy - 19], 'Q', [hx, hy - 27], [hx + 26, hy - 19]], 'stroke-width="2.4"');
-  return head({ x: hx, y: hy, r, expr: 'sick' }) + cloth + drop(hx + 34, hy - 3, 9, { filled: true });
+  // sick child propped up in bed under a cozy folded blanket (distinct from febbre & benda)
+  const o = [];
+  // bed headboard and side posts
+  o.push(rect(12, 16, 76, 70, 10, W));
+  o.push(line(17, 86, 17, GROUND), line(83, 86, 83, GROUND));
+  // wide fluffy pillow behind head (sweat drop stays cleanly inside the white pillow)
+  o.push(path(['M', [19, 63], 'Q', [16, 36], [28, 30], 'Q', [50, 26], [72, 30], 'Q', [84, 36], [81, 63], 'Z'], W));
+  // sick child's head (large and readable)
+  o.push(head({ x: 50, y: 46, r: 18.5, expr: 'sick', hair: 'short' }));
+  // cozy blanket pulled up to chin/shoulders with clean folded cuff
+  o.push(rect(12, 64, 76, 22, 5, W));
+  o.push(line(12, 72, 88, 72));
+  return o.join('');
 })();
 
 // --- body sensations (nouns) ---
@@ -304,7 +326,12 @@ S.sete = (() => {
   o.push(drop(76, 30, 13, { filled: true }));
   return o.join('');
 })();
-S.sonno = head({ x: 40, y: 60, r: 31, expr: 'sleepy' }) + zzz(64, 32, 26);
+S.sonno = (() => {
+  // sleepy face nestled on a wide plump pillow with pinched corners + ZZZ rising
+  const pillow = path(['M', [10, 62], 'Q', [24, 65], [44, 65], 'Q', [64, 65], [78, 62],
+    'Q', [74, 75], [78, 89], 'Q', [62, 86], [44, 86], 'Q', [24, 86], [10, 89], 'Q', [14, 75], [10, 62], 'Z'], W);
+  return pillow + head({ x: 43, y: 57, r: 24, expr: 'sleepy' }) + zzz(64, 38, 25);
+})();
 S.nausea = (() => {
   // "I'm going to throw up": squeezed eyes, puffed cheeks, a hand pressed
   // over the mouth, cold sweat
@@ -333,15 +360,26 @@ S.grande = circle(50, 58, 24, W) + arrow(78, 58, 93, 58, { size: 7 }) + arrow(22
   arrow(50, 30, 50, 14, { size: 7 }) + line(8, 90, 92, 90);
 S.piccolo = circle(50, 82, 8, W) + arrow(10, 82, 32, 82, { size: 7 }) + arrow(90, 82, 68, 82, { size: 7 }) +
   arrow(50, 40, 50, 64, { size: 7 }) + line(8, 92, 92, 92);
-S.buono = ellipse(50, 15, 20, 5.5) + head({ x: 50, y: 58, r: 32, expr: 'very-happy' });
+S.buono = head({ x: 40, y: 54, r: 29, expr: 'happy' }) + heart(78, 30, 24, { filled: true }) + sparkle(79, 68, 7);
 S.cattivo = (() => {
-  // "naughty", kept mild: a frowning child with crossed arms and a little scribble
-  // of bad mood over the head (no horns: nothing scary or religious)
-  const o = { child: true, scale: 1.1, x: 46, arms: 'cross', expr: 'angry', hair: 'short' };
-  const h = personPoints(o).head, sx = h.x + h.r + 13, sy = h.y - 4;
-  const scribble = path(['M', [sx - 9, sy + 4], 'C', [sx - 14, sy - 6], [sx - 2, sy - 11], [sx + 1, sy - 3], 'C', [sx + 3, sy + 4], [sx - 7, sy + 3], [sx - 4, sy - 5],
-    'C', [sx - 1, sy - 12], [sx + 12, sy - 9], [sx + 9, sy + 1], 'C', [sx + 7, sy + 7], [sx - 1, sy + 4], [sx + 3, sy - 2]], 'stroke-width="2.8"');
-  return person(o) + scribble;
+  // playful, non-scary "monello / naughty": grumpy child kicking over a tower of blocks
+  const o = [line(14, GROUND, 86, GROUND)];
+  // child at x=30, facing right, left leg planted, right leg kicking forward into the tower
+  const legPts = [[[26, 68], [24, 88], [28, 88]], [[34, 68], [54, 74], [57, 70]]];
+  o.push(legPts.map(p => polyline(p, 'stroke-width="11.5"')).join('') +
+    legPts.map(p => polyline(p, 'stroke="#fff" stroke-width="4.5"')).join(''));
+  const armPts = [[[22, 53], [14, 60], [21, 66]], [[38, 53], [46, 58], [39, 65]]];
+  const torso = path(['M', [21, 69], 'L', [19, 53], 'Q', [19, 48], [25, 48], 'L', [35, 48], 'Q', [41, 48], [41, 53], 'L', [39, 69], 'Z'], W);
+  o.push(armPts.map(p => polyline(p, 'stroke-width="10"')).join('') +
+    armPts.map(p => polyline(p, 'stroke="#fff" stroke-width="3.5"')).join(''));
+  o.push(torso, head({ x: 30, y: 31, r: 14.5, expr: 'angry', hair: 'short', look: 0.14 }));
+  // block tower being knocked over right where the foot kicks
+  o.push(rect(59, GROUND - 15, 15, 15, 2, W));
+  o.push(path(['M', [65, 62], 'L', [79, 65], 'L', [76, 79], 'L', [62, 76], 'Z'], W));
+  o.push(path(['M', [74, 41], 'L', [87, 36], 'L', [92, 49], 'L', [79, 54], 'Z'], W));
+  // crisp little motion lines showing the blocks flying
+  o.push(path(['M', [59, 53], 'Q', [64, 45], [70, 42]]), path(['M', [63, 58], 'Q', [67, 52], [72, 49]]));
+  return o.join('');
 })();
 S.bello = flower(50) + sparkle(18, 36, 8) + sparkle(82, 40, 7) + sparkle(80, 66, 5);
 S.brutto = flower(40, true) + fly(18, 30, 1.3);
@@ -362,7 +400,7 @@ S.pulito = hand({ x: 46, y: 54, size: 66 }) + sparkle(80, 32, 9) + sparkle(16, 3
 S.sporco = hand({ x: 46, y: 54, size: 66 }) + (() => {
   const blob = (x, y, s) => path(['M', [x - 4 * s, y - 2 * s], 'Q', [x - 3 * s, y - 5 * s], [x, y - 4 * s], 'Q', [x + 4 * s, y - 5 * s], [x + 4 * s, y - 1 * s],
     'Q', [x + 5 * s, y + 3 * s], [x + 1 * s, y + 4 * s], 'Q', [x - 4 * s, y + 5 * s], [x - 4 * s, y - 2 * s], 'Z'], DOT);
-  return blob(44, 58, 1.3) + blob(36, 36, 0.9) + blob(56, 70, 0.8) + blob(54, 42, 0.7) + fly(82, 28, 1.3) + fly(84, 64, 1.3);
+  return blob(44, 58, 1.3) + blob(36, 36, 0.9) + blob(56, 70, 0.8) + blob(54, 42, 0.7) + fly(79, 28, 1.2) + fly(80, 64, 1.2);
 })();
 S.bagnato = (() => {
   const o = { child: true, scale: 1.12, arms: 'down', expr: 'surprised', hair: 'short' };
@@ -396,8 +434,25 @@ S.rumoroso = (() => {
   return person(o) + [-1, 1].map(s => bolt(50 + s * 27, hy, s, -12) + bolt(50 + s * 29, hy + 4, s, 0) + bolt(50 + s * 27, hy + 8, s, 12)).join('');
 })();
 S.silenzioso = (() => {
-  const hx = 50, hy = 44, r = 33;
-  return head({ x: hx, y: hy, r, expr: 'calm' }) + hand({ x: hx + 7, y: hy + 0.42 * r + 10, size: 36, kind: 'point', rot: -90 });
+  // wide-eyed friendly face going "shhh!" with a crisp vertical index finger on the lips
+  const hx = 50, hy = 42, r = 31;
+  const o = [head({ x: hx, y: hy, r, expr: 'none' })];
+  const ey = hy - 3;
+  // attentive open eyes + soft brows + small round "shhh" o-mouth
+  o.push(circle(hx - 11.5, ey, 3.3, DOT), circle(hx + 11.5, ey, 3.3, DOT));
+  o.push(path(['M', [hx - 17, ey - 10], 'Q', [hx - 11.5, ey - 13], [hx - 6, ey - 10]]),
+    path(['M', [hx + 6, ey - 10], 'Q', [hx + 11.5, ey - 13], [hx + 17, ey - 10]]));
+  o.push(ellipse(hx, hy + 13, 4.2, 5, W));
+  // clean shushing hand: folded palm & curled fingers underneath, vertical index finger cleanly on top
+  o.push(path(['M', [hx - 9, 92], 'L', [hx - 9, 77], 'Q', [hx - 11, 71], [hx - 5, 70], 'L', [hx + 9, 70],
+    'Q', [hx + 15, 70], [hx + 15, 76], 'L', [hx + 13, 86], 'Q', [hx + 11, 90], [hx + 7, 90], 'L', [hx + 7, 92]], W));
+  // two tidy curled fingers beside the index finger
+  o.push(rect(hx + 4, 69, 11, 7.8, 3.8, W), rect(hx + 4, 76.8, 9.8, 7.6, 3.7, W));
+  // rounded tucked thumb on the left
+  o.push(rect(hx - 10.5, 72, 7.5, 11, 3.7, W));
+  // vertical index finger drawn LAST so it sits cleanly over the lips and hand
+  o.push(rect(hx - 4.4, 47, 8.8, 29, 4.4, W));
+  return o.join('');
 })();
 S.solo = (() => {
   // one child; the places of the others are only dashed outlines (nobody there)
@@ -406,42 +461,94 @@ S.solo = (() => {
   return `<g stroke-dasharray="5 5" stroke-width="2.6">` + ghost(14) + ghost(86) + '</g>' + person(o);
 })();
 S.pronto = (() => {
-  const o = { child: true, x: 34, scale: 1.05, arms: ['reach', 'hip'], facing: 'right', expr: 'very-happy', hair: 'ponytail' };
-  return person(o) + circle(76, 56, 15, W) + check(76, 57, 18, { bold: true });
+  // "Pronti, partenza, via!": eager child poised in sprint-ready stance behind a starting line + flag
+  const o = [];
+  // ground, dashed start line (x=66) & starting flag post (x=76) with clean separation
+  o.push(line(8, GROUND, 92, GROUND));
+  o.push(line(66, 56, 66, GROUND, 'stroke-dasharray="5 5"'));
+  o.push(line(76, 22, 76, GROUND));
+  o.push(path(['M', [76, 22], 'Q', [84, 20], [92, 24], 'L', [92, 38], 'Q', [84, 34], [76, 36], 'Z'], W));
+  // runner child poised to spring forward (outlined tube limbs in kit style)
+  const legPts = [[[30, 68], [20, 79], [14, 88], [18, 88]], [[39, 68], [50, 73], [46, 88], [51, 88]]];
+  o.push(legPts.map(p => polyline(p, 'stroke-width="12"')).join('') +
+    legPts.map(p => polyline(p, 'stroke="#fff" stroke-width="5"')).join(''));
+  const backArm = polyline([[30, 53], [19, 56], [14, 49]], 'stroke-width="10.5"') +
+    polyline([[30, 53], [19, 56], [14, 49]], 'stroke="#fff" stroke-width="3.5"');
+  const torso = path(['M', [27, 69], 'L', [32, 49], 'Q', [34, 45], [40, 46], 'L', [48, 48], 'Q', [52, 50], [50, 55], 'L', [43, 70], 'Z'], W);
+  const frontArm = polyline([[43, 54], [49, 62], [58, 55]], 'stroke-width="10.5"') +
+    polyline([[43, 54], [49, 62], [58, 55]], 'stroke="#fff" stroke-width="3.5"');
+  o.push(backArm, torso, head({ x: 43, y: 31, r: 14, expr: 'very-happy', hair: 'ponytail', look: 0.16, side: 1 }), frontArm);
+  return o.join('');
 })();
 
 // --- adverbs, quantities, interjections ---
-// bene / male: well-being states in the face family (the thumbs belong to the
-// interjection va_bene), each with a small round badge: check = bene, cross = male
-const badge = (x, y, mark) => circle(x, y, 13, W) + (mark === 'check' ? check(x, y + 1, 14, { bold: true }) : `<g stroke-width="4.5">${line(x - 5.5, y - 5.5, x + 5.5, y + 5.5) + line(x + 5.5, y - 5.5, x - 5.5, y + 5.5)}</g>`);
-S.bene = head({ x: 44, y: 50, r: 34, expr: 'happy', hair: 'short' }) + badge(79, 79, 'check') + sparkle(84, 34, 6);
-S.male_avv = head({ x: 44, y: 50, r: 34, expr: 'worried', hair: 'short' }) + badge(79, 79, 'cross');
+// bene / male: well-being states in the hairless face family (thumbs belong to va_bene),
+// each paired with a bold round badge: check = bene, cross = male
+const badge = (x, y, mark) => circle(x, y, 15.5, W) + (mark === 'check' ? check(x, y + 1, 17, { bold: true }) : cross(x, y, 13, { bold: true }));
+S.bene = head({ x: 42, y: 48, r: 31, expr: 'happy' }) + badge(76, 74, 'check');
+S.male_avv = head({ x: 42, y: 48, r: 31, expr: 'worried' }) + badge(76, 74, 'cross');
 S.meglio = thumb(40, 48, 58) + arrow(80, 78, 80, 26, { size: 9 });
 S.peggio = thumb(40, 54, 58, true) + arrow(80, 26, 80, 78, { size: 9 });
-S.cosi_cosi = hand({ x: 50, y: 56, size: 56, rot: 90 }) +
-  path(['M', [16, 32], 'Q', [24, 22], [36, 22]]) + path(['M', [84, 80], 'Q', [76, 90], [64, 90]]) +
-  arrow(33, 22, 36, 22, { size: 6 }) + arrow(67, 90, 64, 90, { size: 6 });
+S.cosi_cosi = (() => {
+  // "meh / so-so" face + horizontal palm-down wobbling hand + curved up/down wobble arrow
+  const hx = 34, hy = 35, r = 23;
+  const o = [head({ x: hx, y: hy, r, expr: 'none' })];
+  const ey = hy - 2;
+  o.push(circle(hx - 8, ey, 2.7, DOT), circle(hx + 8, ey, 2.7, DOT));
+  o.push(line(hx - 12.5, ey - 8, hx - 3.5, ey - 8), path(['M', [hx + 3.5, ey - 8], 'Q', [hx + 8, ey - 11], [hx + 12.5, ey - 8]]));
+  o.push(line(hx - 7.5, hy + 10.5, hx + 7.5, hy + 6.5));
+  // clean palm-down hand seen from the side (tilted gently, subtle tucked thumb underneath)
+  o.push(path(['M', [20, 74], 'L', [37, 71], 'Q', [45, 66], [56, 67], 'L', [71, 69], 'Q', [76, 70], [75.5, 74.5],
+    'Q', [75, 78.5], [69, 78.5], 'L', [55, 78.5], 'Q', [51, 84], [44, 83.5], 'Q', [39, 83], [36, 82], 'L', [20, 83]], W));
+  // one crisp curved vertical wobble arrow beside the fingertips (arcs outward along the rocking motion)
+  o.push(curvedArrow(82, 57, 82, 89, { bend: 0.34, head: 'both', size: 7 }));
+  return o.join('');
+})();
 S.piano_avv = snail(50);
-S.piu = plusSign(50, 26, 22, { bold: true }) + pile(24, GROUND, [1]) + pile(70, GROUND, [4, 3, 2, 1]);
-S.meno = line(39, 26, 61, 26, 'stroke-width="5"') + pile(30, GROUND, [4, 3, 2, 1]) + pile(76, GROUND, [1]);
+S.piu = (() => {
+  // concrete growth: 1 block -> upward arrow + bold '+' -> 4 stacked blocks
+  const o = [line(8, GROUND, 92, GROUND)];
+  o.push(rect(14, 75, 19, 17, 2.5, W));
+  for (let i = 0; i < 4; i++) o.push(rect(65, 75 - i * 17, 19, 17, 2.5, W));
+  o.push(arrow(37, 72, 59, 44, { size: 9 }));
+  o.push(plusSign(34, 34, 22, { bold: true }));
+  return o.join('');
+})();
+S.meno = (() => {
+  // concrete decrease: 4 stacked blocks -> downward arrow + bold '-' -> 1 block
+  const o = [line(8, GROUND, 92, GROUND)];
+  for (let i = 0; i < 4; i++) o.push(rect(16, 75 - i * 17, 19, 17, 2.5, W));
+  o.push(rect(67, 75, 19, 17, 2.5, W));
+  o.push(arrow(41, 44, 63, 72, { size: 9 }));
+  o.push(line(55, 34, 77, 34, 'stroke-width="5.5"'));
+  return o.join('');
+})();
 S.molto = jar(24, 76, 30, 90) + balls([
-  [31, 82], [43.5, 82], [56.5, 82], [69, 82],
-  [37, 71], [50, 71], [63, 71], [31, 60], [43.5, 60], [56.5, 60], [69, 60],
-  [37, 49], [50, 49], [63, 49], [43.5, 38], [56.5, 38]]);
-S.poco = jar(24, 76, 30, 90) + balls([[44, 82], [57, 82]]);
-S.troppo = jar(26, 74, 40, 90) + balls([
-  [33, 82], [45, 82], [57, 82], [69, 82], [39, 71], [51, 71], [63, 71], [33, 60], [45, 60], [57, 60], [69, 60],
-  [39, 49], [51, 49], [63, 49], [33, 38], [45, 38], [57, 38], [69, 38], [45, 27], [57, 27], [51, 16]]) +
-  balls([[14, 52], [86, 60]]) + path(['M', [24, 32], 'Q', [16, 34], [14, 42]]) + path(['M', [76, 36], 'Q', [86, 40], [87, 50]]);
+  [33, 81], [50, 81], [67, 81],
+  [41.5, 67], [58.5, 67],
+  [33, 53], [50, 53], [67, 53],
+  [41.5, 39], [58.5, 39]], 6.8);
+S.poco = jar(24, 76, 30, 90) + balls([[42, 81], [58, 81]], 6.8);
+S.troppo = jar(26, 74, 44, 90) + balls([
+  [34.5, 81.5], [50, 81.5], [65.5, 81.5],
+  [42, 69], [58, 69],
+  [34.5, 56.5], [50, 56.5], [65.5, 56.5],
+  [42, 44], [58, 44],
+  [35, 32], [50, 32], [65, 32],
+  [42.5, 20.5], [57.5, 20.5]], 6.2) +
+  balls([[14, 62], [86, 66]], 6.0) + path(['M', [24, 38], 'Q', [15, 42], [14, 52]]) + path(['M', [76, 42], 'Q', [86, 46], [86, 56]]);
 S.niente = jar(28, 72, 30, 90);
 S.tutto = (() => {
-  // every ball ticked: 3 x 2 balls, each with a check mark
-  const o = [];
-  for (let j = 0; j < 2; j++) for (let i = 0; i < 3; i++) {
-    const x = 22 + i * 28, y = 40 + j * 30;
-    o.push(circle(x, y, 12, W), check(x, y + 1, 12));
-  }
-  return o.join('') + line(10, 90, 90, 90);
+  // sweeping circular arrow embracing 4 distinct shapes ("prende tutto dentro!")
+  const cx = 50, cy = 52, r = 40;
+  // nearly complete circle (gap at top-left before arrowhead pointing right at top)
+  const loop = path(['M', [cx - 10, cy - r + 1.3], 'A', `${r} ${r} 0 1 0`, [cx + 4, cy - r + 0.2]]);
+  const tip = polyline([[cx - 4, cy - r - 6], [cx + 5, cy - r + 0.2], [cx - 3, cy - r + 6.5]]);
+  return loop + tip +
+    star(36, 40, 10.5) +
+    heart(64, 41, 19, { filled: true }) +
+    rect(28, 57, 16, 16, 2.5, W) +
+    circle(64, 65, 8.5, W);
 })();
 // 'ancora' and 'basta' are drawn by social.js (same lemma, same meaning): not duplicated here.
 
@@ -449,25 +556,36 @@ S.tutto = (() => {
 
 // sentirsi — "how do I feel?": a child with hands on the tummy thinking of a happy and a sad face
 S.sentirsi = (() => {
-  const o = { x: 30, child: true, scale: 1.0, arms: 'hands-on-belly', expr: 'neutral', hair: 'short' };
-  return person(o) + thoughtBubble(68, 34, 46, 34, { tail: 'left' }) +
-    head({ x: 58, y: 34, r: 9, expr: 'happy' }) + head({ x: 79, y: 34, r: 9, expr: 'sad' });
+  const o = { x: 26, child: true, scale: 0.96, arms: 'hands-on-belly', expr: 'neutral', hair: 'short' };
+  return person(o) + thoughtBubble(68, 35, 54, 38, { tail: 'left' }) +
+    head({ x: 57, y: 35, r: 9.8, expr: 'happy' }) + head({ x: 79, y: 35, r: 9.8, expr: 'sad' });
 })();
 
-// comodo — a child sitting back on a big soft sofa (front view), calm face, arms
-// resting on the armrests, short shins dangling from the seat front (feet above the floor)
+// comodo — a child relaxing back on a big soft sofa (front view), calm face, arms
+// resting cozily ON the plush armrests, clear dangling legs & feet above the floor
 S.comodo = (() => {
-  const o = { x: 52, y: GROUND - 10, child: true, scale: 0.98, arms: ['out', 'out'], expr: 'calm', hair: 'short' };
-  const p = personPoints(o);
-  const cy = r1(p.hip.y - 2), front = cy + 18;            // seat cushion top / front edge
-  const shins = [-1, 1].map(sd => {
-    const x = 52 + sd * 6.5;
-    return tube([[x, front - 2], [x + sd * 0.4, front + 4]], 5) + ellipse(x + sd * 1.2, front + 5.5, 4, 2.4, W);
-  }).join('');
-  return rect(14, 24, 72, cy - 20, 12, W) + person(o) +
-    rect(16, cy, 68, front - cy, 7, W) + shins +
-    rect(6, cy - 18, 17, front - cy + 18, 8, W) + rect(77, cy - 18, 17, front - cy + 18, 8, W) +
-    line(14, front, 13, GROUND) + line(86, front, 87, GROUND);
+  const o = [];
+  // backrest cushion
+  o.push(rect(16, 22, 68, 44, 11, W));
+  // sofa legs
+  o.push(line(15, 78, 14, GROUND), line(85, 78, 86, GROUND));
+  // child torso & calm head centered at x=50
+  o.push(path(['M', [39, 65], 'L', [37, 50], 'Q', [37, 46], [42, 46], 'L', [58, 46], 'Q', [63, 46], [63, 50], 'L', [61, 65], 'Z'], W));
+  o.push(head({ x: 50, y: 34, r: 12.5, expr: 'calm', hair: 'short' }));
+  // plush seat cushion
+  o.push(rect(18, 63, 64, 15, 6, W));
+  // dangling legs & little shoes in front of seat cushion
+  const shins = [[[43, 74], [43, 86]], [[57, 74], [57, 86]]];
+  o.push(shins.map(p => polyline(p, 'stroke-width="11"')).join('') +
+    shins.map(p => polyline(p, 'stroke="#fff" stroke-width="4"')).join(''));
+  o.push(ellipse(41.5, 88.5, 5, 3, W), ellipse(58.5, 88.5, 5, 3, W));
+  // plush armrests (safely inside 8..92)
+  o.push(rect(8, 50, 15, 28, 7, W), rect(77, 50, 15, 28, 7, W));
+  // relaxed arms with gently dipped elbows resting cozily ON TOP of the armrests
+  const armPts = [[[38, 52], [30, 57], [17, 51]], [[62, 52], [70, 57], [83, 51]]];
+  o.push(armPts.map(p => polyline(p, 'stroke-width="10.5"')).join('') +
+    armPts.map(p => polyline(p, 'stroke="#fff" stroke-width="3.5"')).join(''));
+  return o.join('');
 })();
 
 // gentile — a child gives a flower to a friend, a heart between them

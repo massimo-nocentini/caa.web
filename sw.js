@@ -20,6 +20,7 @@ const CORE = [
   'js/notebook/ui.js',
   'js/notebook/cells.js',
   'js/notebook/strip.js',
+  'js/notebook/roles-view.js',
   'js/notebook/actions.js',
   'js/notebook/popover.js',
   'js/notebook/picker.js',
@@ -32,6 +33,7 @@ const CORE = [
   'js/notebook/fallback-lexicon.js',
   'js/render/symbol.js',
   'js/grammar/it.js',
+  'js/grammar/roles.js',
   'js/symbols/base.js',
   'js/symbols/kit.js',
   'js/symbols/registry.js',
@@ -44,6 +46,10 @@ const CORE = [
   'js/symbols/food.js',
   'js/symbols/things.js',
   'js/symbols/social.js',
+  'js/symbols/articles.js',
+  'js/symbols/adverbs.js',
+  'js/symbols/objects.js',
+  'js/symbols/verbs_more.js',
 ];
 
 self.addEventListener('install', event => {

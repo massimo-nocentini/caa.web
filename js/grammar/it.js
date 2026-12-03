@@ -836,6 +836,13 @@ export function buildLexicon(entries = []) {
         let c = t.cands.filter(a => a.e.pos === 'art');
         const fam = DEF_ART[t.norm] ? [artDef, DEF_ART[t.norm]] : INDEF_ART[t.norm] ? [artIndef, INDEF_ART[t.norm]] : null;
         if (!c.length && fam && fam[0]) c = [{ e: fam[0], b: t.norm, f: F({ gender: fam[1][0], number: fam[1][1] }), r: 0, k: 'form' }];
+        // Elided l' has no gender of its own: take it from the noun/adjective that follows
+        // (l'acqua → f, l'ospedale → m), so the article symbol can show it.
+        if (t.norm === "l'") {
+          const n = W[i + 1];
+          const nom = n && n.kind === 'word' && (n.cands || []).find(a => ['noun', 'person', 'adj'].includes(a.e.pos) && a.f && a.f.gender);
+          if (nom) c = c.map(a => ({ ...a, f: { ...a.f, gender: nom.f.gender } }));
+        }
         t.cands = c;
       } else if (AMBIG_ART.has(t.norm)) {
         // clitic pronoun (la mangio) or pronoun/number (ne voglio uno): never the article symbol

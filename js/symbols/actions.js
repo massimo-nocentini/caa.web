@@ -223,20 +223,23 @@ S.lavare = (() => {
   return tap + water + hands + bubbles;
 })();
 
-// vestire / vestirsi: child pulling a T-shirt on over the head, arrows down
-// (redrawn: the old shirt held at the hips read as a cape/bib; the "shirt going over
-// the head with arms up" moment is the one children recognise)
-function tshirt(cx, cy, w) {
-  const k = w / 40, P = (a, b) => [cx + a * k, cy + b * k];
-  return path(['M', P(-7, -16), 'L', P(-13, -16), 'L', P(-21, -8), 'L', P(-15, -1), 'L', P(-11, -4), 'L', P(-11, 16), 'L', P(11, 16), 'L', P(11, -4),
-    'L', P(15, -1), 'L', P(21, -8), 'L', P(13, -16), 'L', P(7, -16), 'Q', P(0, -10), P(-7, -16), 'Z'], W) +
-    path(['M', P(-7, -16), 'Q', P(0, -6), P(7, -16)]);
-}
+// vestire / vestirsi: child reaching up to pull a T-shirt down over their head,
+// with the child's full happy face and eyes completely unobstructed below the hem
 S.vestire = (() => {
-  const o = { child: true, scale: 0.9, arms: 'up', expr: 'very-happy', hair: 'short' };
+  const o = { child: true, scale: 0.76, y: GROUND, arms: 'up', expr: 'very-happy', hair: 'short' };
   const p = personPoints(o);
-  const w = 42, hem = p.head.y - 0.22 * p.head.r;
-  return person(o) + tshirt(50, hem - 16 * w / 40, w) + arrow(12, 34, 12, 62, { size: 7 }) + arrow(88, 34, 88, 62, { size: 7 });
+  // clear T-shirt hovering cleanly above the head (hem at y=36, hair top at y=39)
+  const cx = 50, cy = 22, k = 0.92, P = (a, b) => [cx + a * k, cy + b * k];
+  const shirt = path([
+    'M', P(-7, -14), 'L', P(-14, -14), 'L', P(-22, -6), 'L', P(-16, 1),
+    'L', P(-12, -3), 'L', P(-12, 14), 'L', P(12, 14), 'L', P(12, -3),
+    'L', P(16, 1), 'L', P(22, -6), 'L', P(14, -14), 'L', P(7, -14),
+    'Q', P(0, -8), P(-7, -14), 'Z',
+  ], W) + path(['M', P(-7, -14), 'Q', P(0, -5), P(7, -14)]);
+  const arr = arrow(14, 24, 14, 58, { size: 7 }) + arrow(86, 24, 86, 58, { size: 7 });
+  // draw hands grabbing the shirt hem on top of the shirt corners
+  const grips = handDot(p.hand.front.x, p.hand.front.y, o) + handDot(p.hand.back.x, p.hand.back.y, o);
+  return person(o) + shirt + grips + arr;
 })();
 
 // giocare: happy child with ball and toy blocks
@@ -274,45 +277,27 @@ S.disegnare = (() => {
   return sheet + sun + flower + pencil(58, 76, -52, 46, 9);
 })();
 
-// colorare: a sheet of paper (folded corner, same family as things/disegno) with a
-// heart outline whose lower half is filled with zig-zag crayon hatching; the crayon
-// tip sits where the hatching stops. (No circle + string: that read as a balloon.)
+// colorare: sheet of paper with a big heart half-filled with clean crayon strokes
+// and a clear crayon at the tip of the colouring
 S.colorare = (() => {
-  const hx = 40, hy = 57, sz = 54;
-  const sheet = path(['M', [8, 16], 'L', [62, 16], 'L', [76, 30], 'L', [76, 92], 'L', [8, 92], 'Z'], W) + polyline([[62, 16], [62, 30], [76, 30]]);
-  // left half-width of the kit heart (local units) along its lower lobe: sample the
-  // cubic (0,0.4) → (-0.22,0.24) (-0.52,0.04) → (-0.52,-0.18) and interpolate by y
-  const cub = t => {
-    const u = 1 - t, P = [[0, 0.4], [-0.22, 0.24], [-0.52, 0.04], [-0.52, -0.18]];
-    const k = [u * u * u, 3 * u * u * t, 3 * u * t * t, t * t * t];
-    return [0, 1].map(i => k.reduce((acc, kk, j) => acc + kk * P[j][i], 0));
-  };
-  const samples = Array.from({ length: 41 }, (_, i) => cub(i / 40));
-  const halfW = ly => {
-    for (let i = 1; i < samples.length; i++) {
-      const [x0, y0] = samples[i - 1], [x1, y1] = samples[i];
-      if ((y0 - ly) * (y1 - ly) <= 0) return -(x0 + (x1 - x0) * (ly - y0) / (y1 - y0 || 1));
-    }
-    return 0;
-  };
-  const pts = [];
-  let i = 0;
-  for (let ly = 0.32; ly >= -0.16; ly -= 0.08, i++) {
-    const w = Math.max(0, halfW(ly) * sz - 3.2), y = hy + ly * sz;
-    pts.push([i % 2 ? hx + w : hx - w, y]);
-    pts.push([i % 2 ? hx - w : hx + w, y - 0.04 * sz]);
-  }
-  if (pts[pts.length - 1][0] < hx) pts.pop();     // end on the right, where the crayon is
-  const last = pts[pts.length - 1];
+  const hx = 40, hy = 58, sz = 46;
+  const sheet = path(['M', [8, 20], 'L', [60, 20], 'L', [72, 32], 'L', [72, 92], 'L', [8, 92], 'Z'], W) +
+    polyline([[60, 20], [60, 32], [72, 32]]);
+  // crisp crayon zig-zag strokes well inside the lower half of the heart
+  const hatch = polyline([
+    [35, 70], [44, 69], [28, 63], [48, 62], [23, 56], [51, 55], [24, 49], [46, 49],
+  ], 'stroke-width="2.8"');
   const crayon = (() => {
-    const a = -42, x = last[0], y = last[1];
-    const h = 6.5, len = 30;
-    const body = place([[10, -h], [len, -h], [len, h], [10, h]], x, y, a);
-    const cone = place([[0, -2], [10, -h], [10, h], [0, 2]], x, y, a);
-    const b1 = place([[17, -h], [17, h]], x, y, a), b2 = place([[28, -h], [28, h]], x, y, a);
-    return poly(body) + poly(cone, K) + line(...b1[0], ...b1[1]) + line(...b2[0], ...b2[1]);
+    const a = -42, x = 50, y = 49;
+    const h = 6, len = 42;
+    const body = place([[11, -h], [len, -h], [len, h], [11, h]], x, y, a);
+    const cone = place([[0, -1.6], [11, -h], [11, h], [0, 1.6]], x, y, a);
+    const b1 = place([[17, -h], [17, h]], x, y, a);
+    const b2 = place([[34, -h], [34, h]], x, y, a);
+    const mid = place([[22, 0], [29, 0]], x, y, a);
+    return poly(body) + poly(cone, K) + line(...b1[0], ...b1[1]) + line(...b2[0], ...b2[1]) + line(...mid[0], ...mid[1]);
   })();
-  return sheet + heart(hx, hy, sz) + `<g stroke-width="2.8">${polyline(pts)}</g>` + crayon;
+  return sheet + heart(hx, hy, sz) + hatch + crayon;
 })();
 
 // cantare: child singing, notes flying out
@@ -332,13 +317,14 @@ S.ballare = (() => {
 // ridere: laughing face shaking with laughter
 S.ridere = head({ x: 50, y: 50, r: 31, expr: 'laughing', hair: 'short' }) + motionLines(50, 50, { kind: 'shake', w: 36, n: 2 });
 
-// sorridere: big smile with dimples
+// sorridere: warm bright smile with rosy cheek ticks (distinct from body/capello)
 S.sorridere = (() => {
-  const x = 50, y = 50, r = 34, my = y + 0.42 * r, w = 0.3 * r;
-  const dimple = sd => path(['M', [x + sd * (w + 2), my - 6], 'Q', [x + sd * (w + 5.5), my - 2], [x + sd * (w + 3), my + 3]]);
-  return head({ x, y, r, expr: 'none', hair: 'long' }) +
-    [x - 0.36 * r, x + 0.36 * r].map(e => circle(e, y - 0.04 * r, 3.4, DOT)).join('') +
-    path(['M', [x - w, my - 3], 'Q', [x, my + 0.3 * r], [x + w, my - 3]]) + dimple(-1) + dimple(1);
+  const x = 52, y = 52, r = 32, ey = y - 0.06 * r, my = y + 0.36 * r, w = 0.42 * r;
+  const cheek = sd => [-3.5, 1.5].map(dx => line(x + sd * 0.56 * r + dx - 1.2, y + 0.24 * r + 2, x + sd * 0.56 * r + dx + 1.2, y + 0.24 * r - 2)).join('');
+  return head({ x, y, r, expr: 'none', hair: 'ponytail', side: 1 }) +
+    [x - 0.36 * r, x + 0.36 * r].map(e => circle(e, ey, 3.4, DOT)).join('') +
+    path(['M', [x - w, my - 4], 'Q', [x, my + 0.36 * r], [x + w, my - 4]]) +
+    `<g stroke-width="2.4">${cheek(-1) + cheek(1)}</g>`;
 })();
 
 // piangere: crying face, tears falling
@@ -347,14 +333,13 @@ S.piangere = (() => {
   return head({ x, y, r, expr: 'crying', hair: 'curly' }) + drop(34, 86, 9, { filled: true }) + drop(66, 84, 9, { filled: true }) + drop(28, 78, 7, { filled: true }) + drop(72, 76, 7, { filled: true });
 })();
 
-// respirare: calm face, air going in and coming out
-// (redrawn: the straight arrows pierced the head; now two wavy "air" arrows beside
-// the face, one coming in and one going out)
+// respirare: calm face with two smooth flowing air arrows (inhale in, exhale out)
 S.respirare = (() => {
-  const x = 34, y = 50, r = 26;
-  const nose = path(['M', [x + 2, y + 1], 'Q', [x + 7, y + 8], [x + 1, y + 8]]);
-  return head({ x, y, r, expr: 'calm', hair: 'short' }) + nose +
-    wavyArrow(92, 34, x + r + 6, 42, { n: 2, amp: 1.8, size: 7 }) + wavyArrow(x + r + 6, 60, 92, 68, { n: 2, amp: 1.8, size: 7 });
+  const x = 32, y = 52, r = 25;
+  const nose = path(['M', [x + 5, y + 1], 'Q', [x + 10, y + 8], [x + 4, y + 8]]);
+  const airIn = path(['M', [90, 36], 'C', [80, 30], [72, 46], [62, 42]]) + polyline([[69, 37], [62, 42], [68, 48]]);
+  const airOut = path(['M', [62, 62], 'C', [72, 56], [80, 72], [90, 66]]) + polyline([[83, 61], [90, 66], [84, 72]]);
+  return head({ x, y, r, expr: 'calm', hair: 'short', look: 0.14 }) + nose + airIn + airOut;
 })();
 
 // tossire: coughing face, cough puffs bursting from the mouth
@@ -392,20 +377,18 @@ S.vomitare = (() => {
   return face + stream + basin;
 })();
 
-// camminare: child walking
-S.camminare = person({ child: true, scale: 1.2, x: 54, legs: 'walk', facing: 'right', hair: 'short' }) + motionLines(24, 54, { dir: 'left', len: 12 });
+// camminare: child walking briskly with swinging arms
+S.camminare = line(14, GROUND, 86, GROUND) +
+  person({ child: true, scale: 1.18, x: 54, legs: 'walk', arms: 'swing', facing: 'right', hair: 'short' }) +
+  motionLines(22, 54, { dir: 'left', len: 12 });
 
 // correre: child running fast
 S.correre = person({ child: true, scale: 1.15, x: 54, legs: 'run', facing: 'right', expr: 'very-happy', hair: 'ponytail' }) + motionLines(20, 50, { dir: 'left', len: 14, n: 3 });
 
-// saltare: child jumping, lines under the feet
+// saltare: child high in the air above the ground line, upward arrow to the side
 S.saltare = (() => {
-  // (fixed: the speed lines ran between the legs; now the child is clearly off the
-  // ground with short lift lines under the feet and a shadow on the floor)
-  const o = { child: true, scale: 0.92, legs: 'jump', arms: 'up', expr: 'laughing', hair: 'curly', y: 82 };
-  const p = personPoints(o);
-  const fy = p.feet.y + 6;
-  return person(o) + ellipse(50, 90, 16, 2.6) + line(40, fy, 40, fy + 6) + line(50, fy + 1, 50, fy + 7) + line(60, fy, 60, fy + 6);
+  const o = { child: true, scale: 0.88, legs: 'jump', arms: 'up', expr: 'laughing', hair: 'curly', x: 42, y: 76 };
+  return line(12, GROUND, 72, GROUND) + person(o) + arrow(84, 84, 84, 40, { size: 8 });
 })();
 
 // sedere / sedersi: child sitting down on a chair
@@ -427,17 +410,31 @@ S.sdraiare = (() => {
   return mat + person({ child: true, scale: 1.08, legs: 'lie', x: 50, y: 80, expr: 'happy', hair: 'short' }) + arrow(50, 24, 50, 52, { size: 8 });
 })();
 
-// alzare / alzarsi: child standing up from the chair, arrow up
+// alzare / alzarsi: child standing upright in front of the same sturdy chair as sedere, arrow up
 S.alzare = (() => {
-  const c = chair({ x: 26, seat: 66, depth: 20, back: 30 });
-  return c + person({ child: true, scale: 1.12, x: 54, facing: 'right', arms: 'up', expr: 'very-happy', hair: 'short' }) + arrow(86, 76, 86, 36, { size: 8 });
+  const bx = 18, sy = 64, kx = 36;
+  const ch = rect(bx - 6, sy - 38, 9, 42, 4, W) + line(bx - 1.5, sy + 6, bx - 3, GROUND) + line(kx - 2, sy + 6, kx - 0.5, GROUND) +
+    rect(bx - 6, sy, kx - bx + 8, 7, 3, W);
+  return ch + person({ child: true, scale: 1.08, x: 56, facing: 'right', arms: 'down', expr: 'very-happy', hair: 'short' }) +
+    arrow(86, 72, 86, 30, { size: 8 });
 })();
 
-// abbracciare: adult and child hugging (arms around each other), heart above
+// abbracciare: adult and child hugging cleanly (separated heads & legs, continuous wrapping arms)
 S.abbracciare = (() => {
-  const a = { x: 38, scale: 0.92, facing: 'right', arms: ['offer', 'down'], hair: 'long', expr: 'calm' };
-  const c = { x: 55, scale: 0.92, child: true, facing: 'left', arms: ['offer', 'down'], hair: 'short', expr: 'calm' };
-  return person(a) + person(c) + heart(70, 22, 16, { filled: true });
+  const s = 0.88;
+  // adult on left (x=34), child on right (x=60), torsos & legs cleanly distinct
+  const aLegs = tube([[29, 65], [28, GROUND - 4.2], [31, GROUND - 4.2]], 4.8) +
+    tube([[39, 65], [40, GROUND - 4.2], [43, GROUND - 4.2]], 4.8);
+  const cLegs = tube([[55, 74], [54, GROUND - 3.8], [51, GROUND - 3.8]], 4.2) +
+    tube([[65, 74], [66, GROUND - 3.8], [63, GROUND - 3.8]], 4.2);
+  const aTorso = rect(22, 44, 24, 24, 6, W);
+  const cTorso = rect(50, 58, 20, 19, 5, W);
+  const aHead = head({ x: 34, y: 29.5, r: 11.4, expr: 'calm', hair: 'long', look: 0.14 });
+  const cHead = head({ x: 60, y: 45, r: 12.6, expr: 'calm', hair: 'short', look: -0.14 });
+  // continuous hugging arms drawn cleanly in front of the embrace
+  const aArm = tube([[26, 49], [36, 61], [63, 62]], 3.6) + handDot(63, 62, { scale: s });
+  const cArm = tube([[66, 63], [56, 72], [36, 70]], 3.2) + handDot(36, 70, { child: true, scale: s });
+  return aLegs + cLegs + aTorso + cTorso + aHead + cHead + aArm + cArm + heart(62, 20, 16, { filled: true });
 })();
 
 // baciare: a child kissing a grown-up's cheek, little hearts
@@ -451,14 +448,17 @@ S.baciare = (() => {
   return kissed + kisser + heart(52, 20, 15, { filled: true }) + heart(70, 22, 10);
 })();
 
-// accarezzare: adult gently stroking a child's head
+// accarezzare: warm gentle hand softly stroking a calm smiling child's head, little heart
 S.accarezzare = (() => {
-  const a = { x: 28, scale: 0.9, facing: 'right', arms: ['reach', 'down'], hair: 'ponytail', expr: 'happy' };
-  const pa = personPoints(a), h = pa.hand.front;
-  const cs = (GROUND - h.y - 4) / 68;
-  const c = { x: h.x + 6, scale: cs, child: true, facing: 'left', hair: 'short', expr: 'calm' };
-  const strokeArc = curvedArrow(h.x - 12, h.y - 9, h.x + 12, h.y - 9, { head: 'both', bend: 0.3, size: 5 });
-  return person(c) + person(a) + strokeArc;
+  const hx = 42, hy = 66, r = 24;
+  // warm palm-down hand gently curved over the crown of the head (clear thumb & fingertips)
+  const caressHand = path([
+    'M', [90, 29], 'L', [71, 29], 'Q', [60, 26], [48, 30], 'L', [35, 34.5],
+    'Q', [30, 36.5], [31.5, 41.5], 'Q', [33.5, 45.5], [40, 44], 'L', [55, 41],
+    'Q', [57, 48.5], [64, 48], 'Q', [69, 47], [69, 41.5], 'L', [90, 41.5],
+  ], W) + path(['M', [38, 39.5], 'Q', [46, 37.5], [53, 37]]);
+  const strokeArc = curvedArrow(30, 19, 62, 17, { head: 'both', bend: 0.28, size: 6 });
+  return head({ x: hx, y: hy, r, expr: 'calm', hair: 'short' }) + caressHand + strokeArc + heart(16, 31, 14, { filled: true });
 })();
 
 // tornare a casa: child walking back home, U-turn arrow
@@ -491,15 +491,17 @@ S.scendere = (() => {
   return st + person({ child: true, scale: 0.8, x: 54, y: 68, legs: 'walk', facing: 'right', hair: 'short' }) + arrow(68, 26, 86, 46, { size: 7 });
 })();
 
-// cadere: child tipping over, falling to the ground
-// (cleaned: the stray pain marks next to the head read as scribbles, and the
-// 'scared' face was too busy once rotated; now a surprised face, a curved arrow
-// for the fall and two short swish marks behind the back)
+// cadere: child slipping backward dynamically (bent legs up, arms out, clean outward fall arrow)
 S.cadere = (() => {
-  const fx = 30, fy = 85, tilt = 58;
-  const o = { child: true, scale: 1.0, x: fx, y: fy, arms: 'up', expr: 'surprised', hair: 'short' };
-  const swish = motionLines(46, 30, { kind: 'swish', dir: -150, n: 2, len: 14, gap: 7 });
-  return line(6, 92, 94, 92) + rotate(person(o), tilt, fx, fy) + curvedArrow(24, 24, 74, 34, { bend: -0.3, size: 8 }) + swish;
+  const o = { child: true, scale: 0.95 };
+  const legs = tube([[36, 73], [22, 67], [13, 77], [10, 74]], 4.6) +
+    tube([[40, 69], [25, 57], [14, 54], [13, 50]], 4.6);
+  const arms = tube([[46, 58], [35, 48], [26, 39]], 3.6) + handDot(26, 39, o) +
+    tube([[52, 63], [62, 72], [69, 83]], 3.6) + handDot(69, 83, o);
+  const torso = rotate(rect(34, 54, 21, 23, 6.5, W), 40, 44, 66);
+  const hd = rotate(head({ x: 56, y: 45, r: 13.5, expr: 'surprised', hair: 'short' }), 20, 56, 45);
+  const fallArrow = curvedArrow(66, 22, 86, 62, { bend: 0.3, size: 8 });
+  return line(6, GROUND, 94, GROUND) + arms + legs + torso + hd + fallArrow;
 })();
 
 // toccare: index finger touching a ball (contact marks)
@@ -525,17 +527,25 @@ S.rompere = (() => {
   return half(-1, -6, -8) + half(1, 6, 8) + snap + poly([[14, 88], [20, 85], [24, 89], [18, 92]]) + poly([[78, 89], [84, 86], [87, 91], [81, 93]]);
 })();
 
-// curare: the treatment itself, not the visit (hospital/visita = doctor + child side
-// by side): close-up of a happy child's face and a big spoon of medicine held out by a
-// grown-up's hand coming in from the side, with a heart of care above
+// curare: placing a band-aid gently onto a child's arm with a heart of care above
+// (distinct from mangiare [head+spoon], hospital/visita [doctor+child], hospital/cura [heart+band-aid])
 S.curare = (() => {
-  const hx = 30, hy = 58, r = 21;
-  const my = hy + r * 0.5;                                         // mouth height
-  const bx = hx + r + 10, by = my + 1;                             // spoon bowl in front of the mouth
-  const handle = path(['M', [bx + 9, by - 1], 'Q', [bx + 18, by - 3], [83, by - 2]], 'stroke-width="5"');
-  const spoon = handle + ellipse(bx, by, 10, 5.5, W) + ellipse(bx - 0.5, by - 0.5, 6.5, 2.6, DOT);
-  return head({ x: hx, y: hy, r, expr: 'very-happy', hair: 'short', look: 0.18 }) + spoon +
-    hand({ x: 71, y: by - 4, size: 30, kind: 'fist', rot: -90 }) + heart(62, 32, 18, { filled: true });
+  // calm child's forearm + simple hand on the lower half
+  const arm = path([
+    'M', [12, 68], 'L', [68, 68], 'Q', [74, 62], [79, 64], 'Q', [82, 66], [79, 70],
+    'L', [86, 70], 'Q', [92, 70], [92, 76], 'Q', [92, 82], [85, 82], 'L', [12, 82], 'Z',
+  ], W) + rect(8, 65, 11, 20, 2.5, W);
+  // iconic band-aid descending onto the forearm
+  const bx = 48, by = 52;
+  const bandaid = rotate(
+    rect(bx - 16, by - 6.5, 32, 13, 6.5, W) +
+    rect(bx - 5.5, by - 6.5, 11, 13, 0, W) +
+    circle(bx - 10.5, by - 2, 1.2, DOT) + circle(bx - 10.5, by + 2, 1.2, DOT) +
+    circle(bx + 10.5, by - 2, 1.2, DOT) + circle(bx + 10.5, by + 2, 1.2, DOT),
+    -8, bx, by,
+  );
+  const placeArr = arrow(25, 42, 25, 62, { size: 6 });
+  return arm + bandaid + placeArr + heart(48, 24, 18, { filled: true });
 })();
 
 // guarire: from sick to well
@@ -584,21 +594,43 @@ S.riposare = (() => {
   return back + person(o) + seat;
 })();
 
-// soffiare: puffed face blowing on a pinwheel
+// soffiare: puffed-cheek face blowing smooth wind curls onto a friendly rounded pinwheel
 S.soffiare = (() => {
-  const x = 30, y = 46, r = 22, my = y + 0.42 * r;
-  const face = head({ x, y, r, expr: 'none', hair: 'short' }) + eyesClosed(x, y, r) + circle(x + 2, my, 3, W);
-  const px = 74, py = 34, R = 16;
-  const blades = [0, 90, 180, 270].map(d => poly(place([[0, 0], [R, -2], [R * 0.6, -R * 0.75]], px, py, d))).join('');
-  const pin = line(px, py, px, 92) + blades + circle(px, py, 2.2, DOT);
-  const air = motionLines(x + r + 3, my - 2, { kind: 'swish', dir: 'right', n: 3, len: 14, gap: 6 });
-  return face + air + pin;
+  const x = 24, y = 52, r = 19, ey = y - 0.04 * r, my = y + 0.42 * r;
+  const blowFace = head({ x, y, r, expr: 'none', hair: 'short' }) +
+    circle(x - 0.14 * r, ey, 2.2, DOT) + circle(x + 0.52 * r, ey, 2.2, DOT) +
+    path(['M', [x + 1, my - 4], 'Q', [x - 2.5, my], [x + 1, my + 4]]) +
+    circle(x + 7.5, my, 2.8, W);
+  // smooth storybook wind curls with clean breathing room before the pinwheel
+  const wind = path(['M', [45, 56], 'L', [55, 53.5], 'Q', [60, 52], [59, 48], 'Q', [57.5, 45], [54.5, 47]]) +
+    path(['M', [45, 63], 'L', [56, 64], 'Q', [61, 64.5], [60, 69], 'Q', [58.5, 72], [55.5, 70]]);
+  // friendly rounded-vane pinwheel (girandola) with clockwise spin arc arching over it
+  const px = 79, py = 50, R = 13.5;
+  const vane = d => rotate(
+    path(['M', [px, py], 'Q', [px + R * 0.42, py - R * 0.96], [px + R, py - R * 0.22], 'Q', [px + R * 0.62, py + R * 0.24], [px, py], 'Z'], W),
+    d, px, py,
+  );
+  const pin = line(px, py + 4, px, GROUND) + [0, 90, 180, 270].map(vane).join('') + circle(px, py, 2.6, DOT);
+  const spin = curvedArrow(69, 29, 89, 29, { bend: 0.35, size: 5 });
+  return blowFace + wind + pin + spin;
 })();
 
-// sbadigliare: tired face yawning
+// sbadigliare: sleepy yawning face with closed eyes, wide yawn mouth, clean raised hand & small Z
 S.sbadigliare = (() => {
-  const x = 50, y = 48, r = 34, my = y + 0.42 * r;
-  return head({ x, y, r, expr: 'none', hair: 'curly' }) + eyesHalf(x, y, r) + ellipse(x, my + 2, 0.18 * r, 0.24 * r, K) + browsSad(x, y, r);
+  const x = 44, y = 52, r = 28, my = y + 0.4 * r;
+  const yawnFace = head({ x, y, r, expr: 'none', hair: 'curly' }) + browsSad(x, y, r) + eyesClosed(x, y, r) +
+    ellipse(x, my + 2, 0.22 * r, 0.3 * r, K);
+  // clean simplified child's hand raised politely near the mouth (no cramped tiny fingers)
+  const politeHand = rotate(
+    path([
+      'M', [73, 91], 'L', [73, 81], 'Q', [68, 79], [67, 73], 'L', [65, 66], 'Q', [64.5, 62], [68, 62],
+      'Q', [70.5, 62], [71.5, 66], 'L', [72, 60], 'Q', [72.5, 56], [76, 56], 'Q', [79, 56], [79.5, 61],
+      'L', [80.5, 59], 'Q', [83.5, 59], [84, 63], 'L', [84.5, 73], 'Q', [84.5, 79], [80, 81], 'L', [80, 91],
+    ], W),
+    -18, 76, 76,
+  );
+  const z = polyline([[74, 24], [84, 24], [74, 34], [84, 34]], 'stroke-width="3"');
+  return yawnFace + politeHand + z;
 })();
 
 // pettinare / pettinarsi: comb going through long hair
@@ -651,13 +683,26 @@ S.nascondere = (() => {
   return head({ x, y, r, expr: 'happy', hair: 'short', look: 0.22 }) + box + handDot(x - 18, 58, o) + handDot(x + 18, 58, o);
 })();
 
-// tagliare: big scissors cutting into a sheet of paper
+// tagliare: natural kid-friendly scissors slicing into a splitting sheet of paper
 S.tagliare = (() => {
-  const px = 36, py = 50;
-  const paper = poly([[58, 30], [92, 26], [92, 78], [58, 74]]) + line(80, 50, 90, 50, 'stroke-dasharray="3 4"');
-  const blade = a => poly(place([[0, -4.5], [42, 0], [0, 4.5]], px, py, a));
-  const handle = a => { const [c] = place([[-20, 0]], px, py, a); const [b] = place([[-11, 0]], px, py, a); return line(px, py, b[0], b[1]) + ellipse(c[0], c[1], 10, 8, W); };
-  return paper + handle(26) + handle(-26) + blade(-12) + blade(12) + circle(px, py, 2.6, DOT);
+  const px = 42, py = 50;
+  // sheet of paper splitting open into a V-notch matching the open blades, dashed cut line ahead
+  const paper = path([
+    'M', [56, 22], 'L', [92, 22], 'L', [92, 78], 'L', [56, 78],
+    'L', [56, 60], 'L', [71, 50], 'L', [56, 40], 'Z',
+  ], W) + line(75, 50, 88, 50, 'stroke-dasharray="3 4"');
+  // smooth blades with straight cutting edge and gently curved outer spine
+  const blade = (a, flip) => {
+    const s = flip ? -1 : 1;
+    const pts = place([[0, 0], [34, 0], [28, s * 6.5], [0, s * 5]], px, py, a);
+    return path(['M', pts[0], 'L', pts[1], 'Q', pts[2], pts[3], 'Z'], W);
+  };
+  // smooth handle shanks flowing into aligned oval finger rings
+  const handle = a => {
+    const [s0, s1, c] = place([[0, 0], [-14, 0], [-23, 0]], px, py, a);
+    return line(...s0, ...s1) + rotate(ellipse(c[0], c[1], 9.5, 6.5, W), a, c[0], c[1]);
+  };
+  return paper + handle(-25) + handle(25) + blade(13, false) + blade(-13, true) + circle(px, py, 2.5, DOT);
 })();
 
 // ─────────────────────────── entries ───────────────────────────

@@ -30,6 +30,8 @@ js/notebook/idb.js          durable browser storage (IndexedDB + persistent-stor
 js/notebook/ui.js           UI agent: editor, symbol picker, toolbar, speech, print
 js/render/symbol.js         UI agent: renderSymbol() + grammar markers + POS colours
 js/grammar/it.js            grammar agent: Italian morphology + tokenizer + lexicon
+js/grammar/roles.js         "analisi logica": grammatical roles of a tokenized sentence (pure)
+js/notebook/roles-view.js   role brackets under the strip (editor + print, never child mode)
 js/symbols/base.js          shared (exists): wrapper attrs, escapeXml, POS list
 js/symbols/kit.js           kit agent: shared drawing helpers (people, faces, hands, arrows…)
 js/symbols/<category>.js    one symbol agent per category
@@ -77,6 +79,10 @@ Each category module does `export default [ ...entries ]`.
   pp: 'preso',               // optional irregular past participle (grammar also has its own irregular table)
   reflexive: true,           // optional: lavarsi-style; lemma stays 'lavare' + synonyms ['lavarsi']
 
+  variants: [               // optional drawings chosen by grammatical features (most specific `when` wins):
+    { when: { gender: 'f' }, svg: '…' },                       // e.g. bambina, dottoressa, amica
+    { when: { gender: 'f', number: 'pl' }, svg: '…', plural: 'drawn' }, // 'drawn' = no automatic doubling
+  ],                         // articles.js uses all four gender × number combinations
   synonyms: ['puntura'],     // optional extra lemmas (same pos, same inflection rules) that map to this symbol
   tags: ['ospedale'],        // optional search keywords (no inflection)
   noSymbol: false,           // optional: function words that render as text only by default
@@ -153,6 +159,23 @@ Behaviour:
 * Possessives (`mio tuo suo nostro`, people.js) are `pos: 'pronoun'` with `forms`, so they
   agree like adjectives and are re-agreed by the popover's plural rewrite.
 
+## Analisi logica (`js/grammar/roles.js`)
+
+```js
+export function analyzeRoles(tokens, { byId }) // → Role[] (tokens = lexicon.analyze(text); fast, per keystroke)
+Role = { role, label, short, from, to, implied? } // from/to inclusive token indexes, spans never overlap
+// role: S PV PN CO CS CT CL CTe CC CM CMo CCa C (ROLE_INFO: Italian full name + bracket label)
+// implied ('io'|'tu'|'lui/lei'|'noi'|'voi'|'loro'): omitted subject from the verb person; a
+// marker (from === to === first token of its predicate), drawn as a "(io)" chip.
+```
+Rule-based: verb group (non + clitics + aux + verb + linked infinitive) → PV, or PN for
+essere + noun/adjective; subject = agreeing noun phrase before the verb (after it for
+intransitive/dative verbs: "mi piace il gelato"); CO = noun phrase after a transitive verb;
+prepositional phrases by preposition + head meaning (registry category/tags + small word lists
+for places, times, vehicles, causes, manner); unclear → generic C. Setting `logicalAnalysis`
+(default off): CSS groups each phrase's cells in a `.role-group` (cells + `.role-mark` bracket
+with a text label) so the brackets wrap with the cells.
+
 ## Render API (`js/render/symbol.js`)
 
 ```js
@@ -177,7 +200,7 @@ Page     = { id, title, sentences: Sentence[] }
 Sentence = { id, text, overrides: { [tokenKey]: Override } }
 // tokenKey = `${normalizedWord}#${occurrenceIndex}` so overrides survive edits elsewhere in the sentence
 Override = { entryId?: string|null /* null = text only */, number?, tense?, negated?: boolean }
-settings = { symbolSize: 'S'|'M'|'L'|'XL', posColor: true, showFunctionWords: true, font: 'stampatello'|'normale', speechRate }
+settings = { symbolSize: 'S'|'M'|'L'|'XL', posColor: true, showFunctionWords: true, articleSymbols: true, logicalAnalysis: false, font: 'stampatello'|'normale', speechRate }
 ```
 Storage key prefix `caa.v1.`; a list of notebooks plus the current one. Export = JSON file
 download (`quaderno-<title>.caa.json`), import = file input with validation. The first

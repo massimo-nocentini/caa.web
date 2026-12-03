@@ -10,18 +10,25 @@ import feelings from './feelings.js';
 import food from './food.js';
 import things from './things.js';
 import social from './social.js';
+import articles from './articles.js';
+import adverbs from './adverbs.js';
+import objects from './objects.js';
+import verbsMore from './verbs_more.js';
 
 /** Category order and Italian labels for the picker tabs. */
 export const CATEGORIES = [
   { id: 'people', label: 'Persone', entries: people },
   { id: 'social', label: 'Domande e parole', entries: social },
-  { id: 'verbs', label: 'Verbi', entries: verbs },
+  { id: 'adverbs', label: 'Avverbi', entries: adverbs },
+  { id: 'articles', label: 'Articoli', entries: articles },
+  { id: 'verbs', label: 'Verbi', entries: [...verbs, ...verbsMore] },
   { id: 'actions', label: 'Azioni', entries: actions },
   { id: 'feelings', label: 'Come mi sento', entries: feelings },
   { id: 'body', label: 'Corpo', entries: body },
   { id: 'hospital', label: 'Ospedale', entries: hospital },
   { id: 'food', label: 'Cibo', entries: food },
   { id: 'things', label: 'Cose e posti', entries: things },
+  { id: 'objects', label: 'Oggetti', entries: objects },
 ];
 
 const ID_RE = /^[a-z0-9_]+$/;
@@ -41,6 +48,17 @@ export function validate(categories = CATEGORIES) {
       if (!POS.includes(e.pos)) problems.push(`${where}: bad pos ${e.pos}`);
       if (typeof e.svg !== 'string' || !e.svg.trim()) problems.push(`${where}: missing svg`);
       else if (FORBIDDEN.test(e.svg)) problems.push(`${where}: forbidden markup in svg`);
+      if (e.variants !== undefined) {
+        if (!Array.isArray(e.variants)) problems.push(`${where}: variants must be an array`);
+        else e.variants.forEach((v, i) => {
+          if (!v || typeof v.svg !== 'string' || !v.svg.trim()) problems.push(`${where}: variant ${i} missing svg`);
+          else if (FORBIDDEN.test(v.svg)) problems.push(`${where}: forbidden markup in variant ${i}`);
+          const when = v && v.when;
+          if (!when || typeof when !== 'object' || !Object.keys(when).length ||
+            Object.entries(when).some(([k, x]) => !((k === 'gender' && ['m', 'f'].includes(x)) || (k === 'number' && ['sg', 'pl'].includes(x)))))
+            problems.push(`${where}: variant ${i} needs when: {gender:'m'|'f', number:'sg'|'pl'}`);
+        });
+      }
       if (['noun', 'person', 'adj'].includes(e.pos) && !['m', 'f'].includes(e.gender)) problems.push(`${where}: missing gender`);
       if (e.lemma && e.lemma.includes(' ') && ['noun', 'person'].includes(e.pos) && !e.plural && !e.invariable && e.countable !== false)
         problems.push(`${where}: multiword noun needs explicit plural`);

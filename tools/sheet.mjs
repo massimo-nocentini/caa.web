@@ -32,7 +32,12 @@ const cell = size + 20, labelH = 34;
 const parts = []; let y = 10, count = 0; const problems = [];
 for (const m of mods) {
   const mod = await import(pathToFileURL(path.resolve(root, m)));
-  const list = mod.default || mod.preview || [];
+  const base = mod.default || mod.preview || [];
+  // Gender/number variants get their own cell right after the base drawing.
+  const list = base.flatMap(e => [e, ...(Array.isArray(e.variants) ? e.variants.map(v => ({
+    ...e, svg: v.svg, variants: undefined,
+    lemma: `${e.lemma} [${Object.values(v.when || {}).join(' ')}]`,
+  })) : [])]);
   parts.push(`<text x="10" y="${y + 18}" font-size="18" font-weight="bold" fill="#000">${escapeXml(m)} (${list.length})</text>`);
   y += 30;
   list.forEach((e, i) => {

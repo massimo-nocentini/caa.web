@@ -75,7 +75,8 @@ test('typing "I bambini non hanno mangiato." draws plural, negation and past mar
   assert.ok(svg.classList.contains('is-past'), 'past on mangiato');
   assert.ok(svg.classList.contains('is-neg'), 'negation on mangiato');
   assert.ok(cellByWord(li, 'hanno').classList.contains('is-text'), 'auxiliary as text');
-  assert.ok(cellByWord(li, 'I').classList.contains('is-text'), 'article as text');
+  const art = cellByWord(li, 'I');
+  assert.ok(!art.classList.contains('is-text') && art.querySelector('svg'), 'article drawn as a symbol (default setting)');
   assert.equal(app().store.current.pages[0].sentences[0].text, 'I bambini non hanno mangiato.');
 });
 

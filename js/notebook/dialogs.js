@@ -3,6 +3,7 @@ import { openDialog, closeDialog } from './dom.js';
 import { icon } from './icons.js';
 import { POS_COLORS } from '../render/symbol.js';
 import { formatBytes } from './idb.js';
+import { roleLegend } from './roles-view.js';
 
 let seq = 0;
 
@@ -147,7 +148,10 @@ export function settingsDialog(ctx, { onChange }) {
     radios('font', 'Scrittura', [['stampatello', 'STAMPATELLO'], ['normale', 'normale']], s.font),
     check('posColor', 'Colori grammaticali', s.posColor, 'Un colore tenue per ogni tipo di parola (persone, azioni, cose…).'),
     legend,
-    radios('showFunctionWords', 'Parole piccole (articoli, ausiliari)', [['true', 'Mostra come testo'], ['false', 'Nascondi']], String(s.showFunctionWords)),
+    check('articleSymbols', 'Simboli per gli articoli', s.articleSymbols, 'il, la, i, le, un, una… con un piccolo simbolo che mostra maschile/femminile e singolare/plurale.'),
+    check('logicalAnalysis', 'Analisi logica', s.logicalAnalysis, 'Sotto i simboli, parentesi colorate con un’etichetta mostrano soggetto, predicato e complementi, come a scuola.'),
+    roleLegend(h),
+    radios('showFunctionWords', 'Parole piccole senza simbolo (ausiliari, articoli se senza simbolo)', [['true', 'Mostra come testo'], ['false', 'Nascondi']], String(s.showFunctionWords)),
     h('div', { class: 'field' }, h('label', { for: rateId }, 'Velocità di lettura ', rateOut), rate),
     h('div', { class: 'field' }, h('label', { for: voiceId, text: 'Voce' }), voice,
       speech && speech.available

@@ -25,6 +25,7 @@ const P = {
   right: '<path d="M9 5l7 7-7 7"/>',
   undo: '<path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  roles: '<path d="M4 6.5h6M14 6.5h6M4 11h4M11 11h9"/><path d="M4 15v2.5h6V15M14 15v2.5h6V15"/>',
 };
 
 export function icon(name, cls = 'icon') {

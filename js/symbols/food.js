@@ -120,22 +120,23 @@ function pear(cx, bottom, h = 70, { leaf = true } = {}) {
   return body + stem + lf + path(['M', P(-16, 52), 'Q', P(-16, 42), P(-10, 38)]);
 }
 
-/** Orange cut in half (segments), centred at (cx, cy). */
-const halfOrange = (cx, cy, r) => circle(cx, cy, r, W) + circle(cx, cy, r * 0.78)
-  + [0, 45, 90, 135].map(a => line(...pt(cx, cy, r * 0.74, a), ...pt(cx, cy, r * 0.74, a + 180))).join('')
-  + circle(cx, cy, r * 0.12, W);
+/** Orange cut in half (6 crisp segments, stays legible at 56px & plural), centred at (cx, cy). */
+const halfOrange = (cx, cy, r) => circle(cx, cy, r, W) + circle(cx, cy, r * 0.76)
+  + [0, 60, 120].map(a => line(...pt(cx, cy, r * 0.74, a), ...pt(cx, cy, r * 0.74, a + 180))).join('');
 
-/** Carrot pointing down, top centre (x, y), length len, rotated by a. */
+/** Carrot pointing down, top centre (x, y), length len, rotated by a.
+ *  Open fanned leafy fronds stay crisp at small sizes instead of fusing into a blob. */
 function carrot(x, y, len = 70, a = 0) {
-  const w = len * 0.17;
+  const w = len * 0.18;
   const tip = [x, y + len];
   const c = path(['M', [x - w, y], 'Q', [x - w * 0.9, y + len * 0.55], tip, 'Q', [x + w * 0.9, y + len * 0.55], [x + w, y], 'Q', [x, y - w * 0.35], [x - w, y], 'Z'], W)
-    + line(x - w * 0.8, y + len * 0.25, x - w * 0.25, y + len * 0.27)
-    + line(x + w * 0.65, y + len * 0.45, x + w * 0.15, y + len * 0.47)
-    + line(x - w * 0.5, y + len * 0.62, x - w * 0.1, y + len * 0.64);
-  const lv = len * 0.24;
-  const leaves = [-1, 0, 1].map(k => path(['M', [x + k * w * 0.35, y - 1], 'Q', [x + k * lv * 0.9 - lv * 0.2, y - lv * 0.6], [x + k * lv * 0.6, y - lv * (k ? 0.95 : 1.15)],
-    'Q', [x + k * lv * 0.9 + lv * 0.25, y - lv * 0.5], [x + k * w * 0.35, y - 1], 'Z'], W)).join('');
+    + line(x - w * 0.78, y + len * 0.25, x - w * 0.18, y + len * 0.27)
+    + line(x + w * 0.65, y + len * 0.46, x + w * 0.1, y + len * 0.48)
+    + line(x - w * 0.48, y + len * 0.65, x - w * 0.05, y + len * 0.67);
+  const lv = len * 0.25;
+  const leaves = path(['M', [x, y - 1], 'Q', [x - lv * 0.1, y - lv * 0.6], [x, y - lv * 1.05]])
+    + path(['M', [x - w * 0.2, y - 1], 'Q', [x - lv * 0.45, y - lv * 0.55], [x - lv * 0.78, y - lv * 0.85]])
+    + path(['M', [x + w * 0.2, y - 1], 'Q', [x + lv * 0.45, y - lv * 0.55], [x + lv * 0.78, y - lv * 0.85]]);
   const g = leaves + c;
   return a ? rot(g, a, x, y + len / 2) : g;
 }
@@ -147,7 +148,7 @@ function peaPod(x0, y0, x1, y1, n = 4) {
   const Q = (t, o) => [x0 + dx * t + nx * o, y0 + dy * t + ny * o];
   const w = L * 0.22, pr = (L * 0.78) / (2 * n);
   const back = path(['M', Q(0, 0), 'Q', Q(0.5, -w * 0.9), Q(1, 0), 'Z'], W);
-  const peas = Array.from({ length: n }, (_, i) => circle(...Q(0.11 + (0.78 * (i + 0.5)) / n, -pr * 0.15), pr, W)).join('');
+  const peas = Array.from({ length: n }, (_, i) => circle(...Q(0.12 + (0.76 * (i + 0.5)) / n, -pr * 0.34), pr, W)).join('');
   const front = path(['M', Q(0, 0), 'C', Q(0.2, w * 1.1), Q(0.8, w * 1.1), Q(1, 0), 'Q', Q(0.5, w * 0.35), Q(0, 0), 'Z'], W);
   const stalk = path(['M', Q(0, 0), 'Q', Q(-0.05, -w * 0.4), Q(-0.1, -w * 0.25)]);
   return back + peas + front + stalk;
@@ -184,27 +185,21 @@ function mug(x0, top, x1, bot) {
   return handle + body + ellipse(x0 + w / 2, top, w / 2, ry, W);
 }
 
-/** Cornetto (croissant) centred at (cx, cy), width ≈ 68*s: a crescent with pointed horns,
- *  puffy outer edge (one bump per roll) and curved seams between the rolls. */
+/** Cornetto (croissant) centred at (cx, cy), width ≈ 68*s: plump 3-roll crescent
+ *  with curved inward-tucked horns and two bold roll seams (crisp at 56px & plural). */
 function croissant(cx, cy, s = 1) {
   const P = (x, y) => [cx + x * s, cy + y * s];
-  const L = [-34, 12], R = [34, 12], C = [0, -8];
-  const inner = t => [(1 - t) ** 2 * L[0] + 2 * (1 - t) * t * C[0] + t * t * R[0], (1 - t) ** 2 * L[1] + 2 * (1 - t) * t * C[1] + t * t * R[1]];
-  const joints = [-180, -146, -110, -70, -34, 0];
-  const outer = a => pt(0, 12, 34, a, 31);
-  const segs = ['M', P(...L)];
-  for (let i = 1; i < joints.length; i++) {
-    const [x, y] = outer(joints[i]), [px, py] = outer(joints[i - 1]);
-    const br = Math.hypot(x - px, y - py) * 0.62 * s;
-    segs.push('A', `${r1(br)} ${r1(br)} 0 0 1 ${r1(cx + x * s)} ${r1(cy + y * s)}`);
-  }
-  segs.push('Q', P(...C), P(...L), 'Z');
-  const body = path(segs, W);
-  const seams = joints.slice(1, -1).map(a => {
-    const o = outer(a), t = (a + 180) / 180, q = inner(0.08 + t * 0.84);
-    const m = [(o[0] + q[0]) / 2 + (a < -90 ? -3 : 3), (o[1] + q[1]) / 2];
-    return path(['M', P(...o), 'Q', P(...m), P(...q)]);
-  }).join('');
+  const body = path([
+    'M', P(-30, 14),
+    'C', P(-35, -4), P(-24, -18), P(-13, -17),
+    'C', P(-6, -26), P(6, -26), P(13, -17),
+    'C', P(24, -18), P(35, -4), P(30, 14),
+    'C', P(26, 17), P(20, 12), P(17, 5),
+    'Q', P(0, -4), P(-17, 5),
+    'C', P(-20, 12), P(-26, 17), P(-30, 14), 'Z',
+  ], W);
+  const seams = path(['M', P(-13, -17), 'Q', P(-16, -5), P(-12, 3)])
+    + path(['M', P(13, -17), 'Q', P(16, -5), P(12, 3)]);
   return body + seams;
 }
 
@@ -221,15 +216,29 @@ function sandwich(cx, cy, a) {
   return bottom + fill + top + seeds;
 }
 
-/** Sun at (cx, cy), radius r. */
-const sun = (cx, cy, r) => circle(cx, cy, r, W) + [0, 45, 90, 135, 180, 225, 270, 315].map(a => line(...pt(cx, cy, r + 4, a), ...pt(cx, cy, r + 9, a))).join('');
+/** Sun at (cx, cy), radius r: crisp, well-spaced rays that stay legible at 56px and in plural. */
+const sun = (cx, cy, r) => circle(cx, cy, r, W)
+  + [0, 45, 90, 135, 180, 225, 270, 315].map(a => line(...pt(cx, cy, r + 3.8, a), ...pt(cx, cy, r + 7.5, a))).join('');
 
 /** Crescent moon centred at (cx, cy), radius r (opening to the right). */
 const moon = (cx, cy, r) => path(['M', [cx + r * 0.3, cy - r * 0.95], 'A', `${r1(r)} ${r1(r)} 0 1 0 ${r1(cx + r * 0.3)} ${r1(cy + r * 0.95)}`,
   'A', `${r1(r * 0.78)} ${r1(r * 0.78)} 0 1 1 ${r1(cx + r * 0.3)} ${r1(cy - r * 0.95)}`, 'Z'], W);
 
-/** Plate with fork (left) and knife (right): a "meal" frame. */
-const mealSet = (cy = 66) => fork(16, cy - 26, 52, 11) + knife(84, cy - 26, 52, 10) + plate(50, cy + 8, 26, 13);
+/** Compact, outline-only plate + simplified fork (left) + outline knife (right) for meal times.
+ *  Tight footprint keeps pranzo & cena crisp at 56px and uncluttered when doubled for plural. */
+function mealSet(cy = 72) {
+  const fx = 21, fTop = cy - 18, fBot = cy + 16;
+  const f = path(['M', [fx - 5, fTop], 'L', [fx - 5, fTop + 10], 'Q', [fx - 5, fTop + 15.5], [fx, fTop + 15.5],
+    'Q', [fx + 5, fTop + 15.5], [fx + 5, fTop + 10], 'L', [fx + 5, fTop]], W)
+    + line(fx, fTop, fx, fTop + 11)
+    + line(fx, fTop + 15.5, fx, fBot);
+  const kx = 79, kTop = cy - 18, kBot = cy + 16;
+  const k = path(['M', [kx - 3.2, kTop + 19], 'L', [kx - 3.2, kTop + 5], 'Q', [kx - 3.2, kTop], [kx + 1, kTop],
+    'C', [kx + 4.8, kTop + 4], [kx + 4.4, kTop + 12], [kx + 4.4, kTop + 19], 'Z'], W)
+    + line(kx, kTop + 19, kx, kBot);
+  const p = ellipse(50, cy + 3, 20, 11.5, W) + ellipse(50, cy + 2.5, 11.5, 6.2);
+  return f + k + p;
+}
 
 // ───────────────────────────── drawings ─────────────────────────────
 
@@ -329,13 +338,42 @@ const BRODO = (() => {
 })();
 
 const CARNE = (() => {
-  // steak on a plate: fat rim along one side, three parallel grill marks
-  const dish = ellipse(50, 76, 44, 14, W);
-  const steak = path(['M', [14, 52], 'C', [12, 34], [32, 24], [52, 28], 'C', [72, 31], [88, 36], [88, 54], 'C', [88, 70], [70, 78], [52, 76],
-    'C', [36, 75], [28, 68], [20, 64], 'C', [15, 61], [14, 57], [14, 52], 'Z'], W);
-  const fat = path(['M', [21, 54], 'C', [19, 40], [34, 33], [52, 36], 'C', [66, 38], [78, 40], [81, 50]]);
-  const grill = [[34, 44, 44, 66], [48, 43, 58, 67], [62, 45, 71, 65]].map(([a, b, c, d]) => line(a, b, c, d)).join('');
-  return dish + steak + fat + grill;
+  // classic thick bone-in T-bone steak (no plate, never confused with soap on a dish):
+  // asymmetric organic bone hugging the upper waist + crisp outer fat edge + 3D thickness
+  const side = path([
+    'M', [12, 54], 'L', [12, 66],
+    'C', [12, 82], [30, 86], [46, 80],
+    'C', [56, 77], [68, 84], [80, 78],
+    'C', [87, 74], [90, 66], [90, 58],
+    'L', [90, 46], 'Z',
+  ], W);
+  const top = path([
+    'M', [12, 54],
+    'C', [10, 36], [26, 22], [44, 25],
+    'C', [52, 26], [56, 30], [66, 28],
+    'C', [80, 26], [92, 36], [90, 49],
+    'C', [88, 61], [74, 68], [60, 65],
+    'C', [51, 63], [46, 67], [36, 70],
+    'C', [20, 74], [13, 66], [12, 54], 'Z',
+  ], W);
+  // organic T-bone anchored near the upper waist, tapering down between sirloin & tenderloin
+  const tbone = path([
+    'M', [44, 26],
+    'C', [51, 27], [58, 30], [66, 29],
+    'Q', [68, 33], [63, 35],
+    'Q', [56, 35], [55, 40],
+    'L', [52, 58],
+    'Q', [51, 62], [47, 61],
+    'Q', [44, 60], [45, 56],
+    'L', [47, 38],
+    'Q', [47, 33], [41, 32],
+    'Q', [38, 29], [44, 26], 'Z',
+  ], W);
+  // crisp fat rim on left lobe + two minimal meat-grain strokes
+  const detail = path(['M', [19, 53], 'C', [18, 41], [28, 32], [38, 33]])
+    + path(['M', [24, 57], 'Q', [31, 52], [38, 56]])
+    + path(['M', [62, 48], 'Q', [70, 45], [78, 49]]);
+  return rot(side + top + tbone + detail, -6, 50, 54);
 })();
 
 const PESCE = (() => {
@@ -364,14 +402,34 @@ const FORMAGGIO = (() => {
 })();
 
 const PROSCIUTTO = (() => {
-  // whole Italian ham: wide rounded end (cut face with fat ring) tapering to the bone
-  const S = (x, y) => [50 + (x - 53.5) * 1.1, 60 + (y - 60) * 1.12];
-  const leg = path(['M', S(30, 34), 'C', S(48, 28), S(64, 30), S(76, 38), 'L', S(84, 42), 'Q', S(88, 48), S(84, 52), 'L', S(76, 54),
-    'C', S(66, 72), S(50, 86), S(30, 86), 'Z'], W);
-  const face = ellipse(...S(30, 60), 15.5, 29, W) + ellipse(...S(30, 60), 9.5, 21.5);
-  const knob = circle(...S(86, 47), 5.5, W);
-  const string = path(['M', S(72, 38), 'Q', S(70, 46), S(72, 56)]);
-  return leg + face + string + knob;
+  // two wide, thin, gently wavy slices of ham fanned flat on a shallow 3/4-view plate:
+  // high viewing angle shows the flat thin ham-slice silhouettes & outer fat rim (never puffy bread domes)
+  const dish = ellipse(50, 62, 44, 26, W);
+  // back-left thin slice lying flat on the plate
+  const s1 = path([
+    'M', [15, 58],
+    'C', [13, 44], [26, 33], [44, 34],
+    'C', [56, 35], [64, 42], [62, 52],
+    'C', [59, 62], [44, 66], [30, 66],
+    'Q', [18, 66], [15, 58], 'Z',
+  ], W)
+    // thin outer fat rim hugging the top-left curve
+    + path(['M', [21, 56], 'C', [20, 46], [29, 40], [44, 40]]);
+  // front-right thin slice overlapping, gently ruffled/wavy edge + subtle curled corner showing thinness
+  const s2Curl = path(['M', [44, 77], 'Q', [56, 84], [70, 78]], W);
+  const s2 = path([
+    'M', [29, 66],
+    'C', [30, 52], [46, 44], [64, 45],
+    'C', [78, 46], [86, 54], [84, 65],
+    'C', [82, 74], [70, 74], [58, 77],
+    'C', [46, 80], [28, 76], [29, 66], 'Z',
+  ], W)
+    // signature thin fat rim hugging the curved outer right/top edge
+    + path(['M', [50, 51], 'C', [66, 50], [77, 54], [77, 64]])
+    // delicate wavy marbling lines (distinct from an egg yolk)
+    + path(['M', [40, 66], 'Q', [49, 61], [58, 66]])
+    + path(['M', [52, 71], 'Q', [61, 67], [68, 70]]);
+  return dish + s1 + s2Curl + s2;
 })();
 
 const MELA = apple(50, 57, 34);
@@ -397,26 +455,51 @@ const FRAGOLA = (() => {
 })();
 
 const FRUTTA = (() => {
-  // fruit bowl: pear, apple and banana
-  const fruits = pear(28, 66, 42, { leaf: false }) + banana(66, 50, 0.62, 25) + apple(48, 52, 18, { leaf: true });
-  const bowl = path(['M', [10, 60], 'L', [90, 60], 'Q', [88, 84], [50, 84], 'Q', [12, 84], [10, 60], 'Z'], W) + rect(36, 84, 28, G - 84, 2, W);
-  return fruits + bowl;
+  // airy fruit bowl with three distinct, non-colliding silhouettes: apple, banana, and grapes
+  const ap = path(['M', [30, 32], 'C', [24, 28], [14, 32], [14, 45], 'C', [14, 58], [22, 66], [30, 65],
+    'C', [38, 66], [46, 58], [46, 45], 'C', [46, 32], [36, 28], [30, 32], 'Z'], W)
+    + path(['M', [30, 32], 'Q', [30, 24], [33, 20]])
+    + path(['M', [29, 25], 'Q', [22, 18], [16, 21], 'Q', [22, 28], [29, 25], 'Z'], W);
+  const ban = banana(54, 42, 0.72, 18);
+  const bowl = path(['M', [10, 60], 'L', [90, 60], 'Q', [86, 85], [50, 85], 'Q', [14, 85], [10, 60], 'Z'], W)
+    + rect(35, 84, 30, G - 84, 3, W);
+  // small crisp grape cluster draping over the front-right rim
+  const grapes = [[68, 56], [78, 56], [73, 64], [82, 65], [77, 73]].map(([x, y]) => circle(x, y, 5.2, W)).join('');
+  return ban + ap + bowl + grapes;
 })();
 
-// mixed vegetables: a carrot and a tomato, an open pea pod in front
-const VERDURA = carrot(32, 25, 52, -14) + tomato(66, 46, 22) + peaPod(12, 72, 90, 72, 5);
+// mixed vegetables: a carrot and a tomato, an open pea pod (3 bold peas) in front
+const VERDURA = carrot(29, 26, 50, -14) + tomato(67, 45, 21) + peaPod(12, 74, 90, 74, 3);
 
 const CAROTA = carrot(50, 28, 64, 0);
 
 const PATATA = (() => {
-  // a tilted oval potato with a few dents and sprouting "eyes" (little dimples with a dot)
-  const body = rot(path(['M', [10, 58], 'C', [10, 40], [30, 32], [50, 34], 'C', [58, 35], [62, 31], [72, 32], 'C', [86, 34], [92, 48], [90, 60],
-    'C', [88, 74], [74, 80], [58, 79], 'C', [52, 78], [48, 82], [38, 82], 'C', [20, 82], [10, 74], [10, 58], 'Z'], W), -12, 50, 58);
-  const eye = (x, y, a) => rot(path(['M', [x - 3.5, y], 'Q', [x, y + 3], [x + 3.5, y]]), a, x, y);
-  // irregular orientations so the dimples never read as a face
-  const eyes = eye(28, 58, 70) + eye(58, 46, 150) + eye(72, 64, 40) + eye(44, 70, -110) + circle(38, 50, 1.5, DOT) + circle(62, 62, 1.5, DOT);
-  const shine = path(['M', [22, 48], 'Q', [26, 40], [34, 38]]);
-  return body + eyes + shine;
+  // bumpy whole potato (subtle irregular eye-dimples & skin speckles) + a clean halved potato
+  // lying cut-face up in front-right (pure bright-white flat cut plane, rounded skin belly below)
+  const whole = rot(
+    path([
+      'M', [12, 54],
+      'C', [10, 36], [24, 24], [42, 27],
+      'C', [50, 28], [56, 22], [69, 25],
+      'C', [82, 27], [86, 42], [82, 56],
+      'C', [78, 70], [64, 75], [48, 73],
+      'C', [34, 72], [14, 71], [12, 54], 'Z',
+    ], W)
+    // irregular subtle potato eye-dimples & skin dots (never reading as a face)
+    + path(['M', [22, 42], 'Q', [26, 39], [30, 41]])
+    + path(['M', [46, 35], 'Q', [50, 38], [54, 36]])
+    + path(['M', [25, 58], 'Q', [30, 60], [34, 57]])
+    + circle(38, 48, 1.8, DOT) + circle(61, 38, 1.8, DOT) + circle(20, 51, 1.6, DOT),
+    -14, 46, 50,
+  );
+  // cut half in front-right: rounded skin belly below + clean pure-white flat oval cut face
+  const halfBelly = path([
+    'M', [42, 71],
+    'C', [44, 86], [62, 91], [76, 86],
+    'C', [86, 82], [90, 72], [86, 63], 'Z',
+  ], W) + circle(60, 82, 1.6, DOT) + circle(74, 79, 1.5, DOT);
+  const halfCut = rot(ellipse(64, 68, 22, 11.5, W), -12, 64, 68);
+  return whole + halfBelly + halfCut;
 })();
 
 const PATATINE = (() => {
@@ -440,12 +523,14 @@ const BISCOTTO = (() => {
 })();
 
 const YOGURT = (() => {
-  const s = rot(spoon(62, 10, 44, 12), 20, 62, 40);
+  const s = rot(spoon(62, 10, 44, 14), 20, 62, 40);
   const pot = path(['M', [26, 40], 'L', [74, 40], 'L', [66, G], 'L', [34, G], 'Z'], W);
   const rim = rect(22, 34, 56, 8, 3, W);
-  const label = path(['M', [29, 56], 'L', [71, 56]]) + path(['M', [31, 76], 'L', [69, 76]]);
-  const berry = path(['M', [50, 73], 'C', [43, 70], [42, 63], [44, 61], 'Q', [47, 59], [50, 61], 'Q', [53, 59], [56, 61], 'C', [58, 63], [57, 70], [50, 73], 'Z'], W);
-  return s + pot + rim + label + berry;
+  const label = line(28, 51, 72, 51) + line(32, 81, 68, 81);
+  // twin cherry icon on the label (clearly fruit yogurt, never mistaken for a heart)
+  const cherry = path(['M', [44, 68], 'Q', [47, 58], [51, 57], 'Q', [54, 60], [56, 68]])
+    + circle(43.5, 71, 4.4, K) + circle(56.5, 71.5, 4.4, K);
+  return s + pot + rim + label + cherry;
 })();
 
 const GELATO = (() => {
@@ -483,13 +568,22 @@ const CARAMELLA = (() => {
   return ends + sweet + stripes;
 })();
 
-const MERENDA = juiceBox(12, 44, 24, G, { fruit: false }) + rot(sandwich(64, 68, 26), -6, 64, 68);
+const MERENDA = (() => {
+  // clean 2D juice brick (clearly a drink carton with drop & bent straw) + simplified crisp panino
+  const straw = path(['M', [26, 38], 'L', [26, 26], 'L', [36, 21]]);
+  const brick = rect(11, 38, 28, G - 38, 2.5, W) + line(11, 45, 39, 45) + drop(25, 69, 15);
+  // simplified panino sitting cleanly on the right
+  const bunBot = path(['M', [45, 79], 'L', [90, 79], 'Q', [90, G], [80, G], 'L', [55, G], 'Q', [45, G], [45, 79], 'Z'], W);
+  const filling = path(['M', [43, 74], 'Q', [51, 68], [59, 74], 'T', [75, 74], 'T', [91, 74]]);
+  const bunTop = path(['M', [45, 70], 'C', [45, 50], [90, 50], [90, 70], 'Z'], W);
+  return straw + brick + bunBot + filling + bunTop;
+})();
 
-const COLAZIONE = mug(8, 42, 42, G) + steams(25, 32, 18, 9) + croissant(72, 80, 0.62);
+const COLAZIONE = mug(10, 44, 42, G) + steam(21, 35, 16, 3.5) + steam(32, 33, 18, 3.5) + croissant(71, 81, 0.72);
 
-const PRANZO = mealSet(66) + sun(50, 24, 7);
+const PRANZO = mealSet(71) + sun(50, 31, 8.5);
 
-const CENA = mealSet(66) + moon(48, 22, 11) + star(66, 16, 5, { filled: true });
+const CENA = mealSet(71) + moon(50, 31, 11.5);
 
 const PIATTO = ellipse(50, 66, 44, 20, W) + ellipse(50, 64, 29, 11.5) + path(['M', [24, 80], 'Q', [50, 90], [76, 80]]);
 
@@ -536,13 +630,19 @@ const CIBO = (() => {
 const PANINO = sandwich(50, 58, 38);
 
 const POLLO = (() => {
-  // roast chicken drumstick: plump teardrop of meat narrowing onto a bone with a double knob
-  const bone = tube([[58, 62], [76, 80]], 6) + circle(80, 76, 5.6, W) + circle(73, 84, 5.6, W) + polyline([[58, 62], [77, 81]], 'stroke="#fff" stroke-width="6"');
-  const meat = path(['M', [62, 66], 'C', [56, 72], [46, 72], [36, 66], 'C', [16, 56], [10, 34], [22, 22], 'C', [34, 10], [56, 16], [64, 36],
-    'C', [68, 46], [68, 58], [62, 66], 'Z'], W);
-  const shine = path(['M', [22, 38], 'Q', [24, 28], [32, 24]]);
-  const skin = path(['M', [42, 54], 'Q', [48, 52], [50, 46]]) + path(['M', [48, 38], 'Q', [52, 36], [53, 31]]);
-  return bone + meat + shine + skin;
+  // roast chicken drumstick: smooth plump meat teardrop tapering cleanly onto a double-knuckle bone
+  const bone = tube([[56, 60], [76, 80]], 6)
+    + circle(81, 75, 5.6, W) + circle(73, 83, 5.6, W)
+    + polyline([[56, 60], [77, 81]], 'stroke="#fff" stroke-width="6"');
+  const meat = path([
+    'M', [60, 64],
+    'C', [55, 68], [46, 68], [36, 64],
+    'C', [18, 56], [12, 36], [22, 22],
+    'C', [32, 10], [54, 15], [63, 33],
+    'C', [68, 44], [67, 57], [60, 64], 'Z',
+  ], W);
+  const shine = path(['M', [23, 39], 'Q', [24, 27], [34, 23]]);
+  return bone + meat + shine;
 })();
 
 const POMODORO = tomato(50, 56, 36);
@@ -564,10 +664,12 @@ const BUDINO = (() => {
 })();
 
 const GHIACCIOLO = (() => {
-  const stick = rect(44, 68, 12, 24, 6, W);
-  const ice = path(['M', [32, 72], 'L', [32, 30], 'C', [32, 12], [68, 12], [68, 30], 'L', [68, 72], 'Z'], W);
-  const lines = line(42, 30, 42, 60) + line(50, 26, 50, 50) + line(58, 30, 58, 60);
-  return stick + ice + lines + drop(64, 82, 9);
+  // classic 2-flute popsicle with a clean melting drop falling off the right corner
+  const stick = rect(43, 68, 14, 24, 6.5, W);
+  const ice = path(['M', [30, 70], 'L', [30, 30], 'C', [30, 12], [70, 12], [70, 30], 'L', [70, 70], 'Q', [70, 73], [66, 73], 'L', [34, 73], 'Q', [30, 73], [30, 70], 'Z'], W);
+  const flutes = line(43, 28, 43, 58) + line(57, 28, 57, 58);
+  const melt = drop(70, 84, 12);
+  return stick + ice + flutes + melt;
 })();
 
 // ───────────────────────────── entries ─────────────────────────────

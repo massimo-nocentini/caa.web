@@ -233,6 +233,60 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
   text-transform: uppercase; letter-spacing: .02em;
 }
 
+/* ---------------------------------------------------------------- analisi logica
+   Every top-level child of a .strip.has-roles is a .role-group: its cells on top, a bracket
+   with a short label below. Groups stretch to the height of their flex line, so the
+   brackets of one line sit on the same baseline and wrap together with the cells.
+   Colour is never the only cue: each bracket carries its text label, and the line style
+   tells the families apart (subject solid, predicate double, complements dashed). */
+.role-S   { --role: #b3261e; --role-line: solid; }
+.role-PV  { --role: #1f5aa6; --role-line: double; }
+.role-PN  { --role: #6b3fa8; --role-line: double; }
+.role-CO  { --role: #1e7a3e; --role-line: solid; }
+.role-CS  { --role: #8a5418; --role-line: dashed; }
+.role-CT  { --role: #b04a00; --role-line: dashed; }
+.role-CL  { --role: #0b7472; --role-line: dashed; }
+.role-CTe { --role: #a8327e; --role-line: dashed; }
+.role-CC  { --role: #c2185b; --role-line: dashed; }
+.role-CM  { --role: #5a6b12; --role-line: dashed; }
+.role-CMo { --role: #806400; --role-line: dashed; }
+.role-CCa { --role: #7b3a2a; --role-line: dashed; }
+.role-C   { --role: #5f584c; --role-line: dotted; }
+.strip.has-roles { align-items: stretch; row-gap: 12px; }
+.role-group { display: inline-flex; flex-direction: column; min-width: 0; max-width: 100%; }
+.role-cells { flex: 1 0 auto; display: flex; flex-wrap: wrap; align-items: flex-end; justify-content: center; gap: 6px; }
+.role-mark {
+  flex: none; display: flex; flex-direction: column; height: 30px; margin: 3px 4px 0;
+  color: var(--role); font-size: 13px; line-height: 16px;
+}
+.role-mark::before {
+  content: ""; height: 10px; border: 4px var(--role-line, solid) currentColor; border-top: 0; border-radius: 0 0 9px 9px;
+}
+.role-S .role-mark::before, .role-CO .role-mark::before { border-width: 3px; }
+.role-tag {
+  margin-top: 3px; font-weight: 750; text-align: center; letter-spacing: .01em;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.role-none .role-mark { visibility: hidden; }
+.role-implied {
+  display: inline-flex; align-items: center; min-height: 40px; margin-bottom: 6px; padding: 2px 10px;
+  border: 2px dashed var(--role); border-radius: 12px; color: var(--role);
+  font-size: var(--word); font-weight: 650; white-space: nowrap;
+}
+.stampatello .role-implied { text-transform: uppercase; }
+.app[data-size="S"] .role-mark { font-size: 11.5px; }
+.app[data-size="XL"] .role-mark { font-size: 15px; line-height: 18px; height: 33px; }
+.role-legend {
+  list-style: none; display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 6px 14px;
+  margin: -4px 0 8px 38px; padding: 0; font-size: 14px;
+}
+.role-key { display: flex; align-items: center; gap: 8px; }
+.role-swatch {
+  flex: none; min-width: 7.2em; padding: 0 4px 2px; text-align: center; font-size: 12px; font-weight: 750; color: var(--role);
+  border: 3px var(--role-line, solid) var(--role); border-top: 0; border-radius: 0 0 8px 8px;
+}
+.kid .role-mark, .kid .role-implied { display: none; }
+
 /* ---------------------------------------------------------------- picker */
 .picker {
   position: sticky; top: var(--topbar-h); height: calc(100vh - var(--topbar-h));
@@ -430,6 +484,8 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
 @media (max-width: 1100px) {
   .picker { width: 330px; }
   .save-status { display: none; }
+  .btn-roles > span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .btn-roles { padding: 0; width: 46px; }
 }
 @media (max-width: 900px) {
   :root { --topbar-h: 64px; }
@@ -458,6 +514,7 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
 }
 @media (max-width: 560px) {
   .brand { display: none; }
+  .top-actions .btn-roles { display: none; } /* still in Menu → Impostazioni */
   .top-actions { gap: 4px; }
   .sentence-edit { flex-wrap: wrap; }
   .sentence-tools { width: 100%; justify-content: flex-end; }
@@ -480,6 +537,7 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
   .btn, .cell, .pick, .pop-switch, .sentence-input { border: 2px solid ButtonText; }
   .cell.speaking { outline: 4px solid Highlight; }
   .pop-toggle[aria-pressed="true"] .pop-switch { background: Highlight; }
+  .role-mark, .role-implied, .role-swatch { color: CanvasText; border-color: CanvasText; }
 }
 
 /* ---------------------------------------------------------------- print (A4) */
@@ -506,6 +564,11 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
   .print-root .cell { background: none !important; border: 0 !important; padding: 1mm; }
   .print-root .cell-sym { color: #000; }
   .print-root .cell-word { color: #000; font-weight: 700; }
+  .print-root .strip.has-roles { row-gap: 3mm; }
+  .print-root .role-mark { height: 7.5mm; font-size: 9pt; line-height: 11pt; margin: .8mm 1mm 0; }
+  .print-root .role-mark::before { height: 2.4mm; border-width: 1.2mm; }
+  .print-root .role-S .role-mark::before, .print-root .role-CO .role-mark::before { border-width: .9mm; }
+  .print-root .role-implied { min-height: 0; font-size: var(--word); margin-bottom: 1mm; }
 }
 
 /* Settings → Salvataggio */

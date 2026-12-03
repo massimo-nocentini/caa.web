@@ -18,9 +18,16 @@ export function buildPrintView(ctx) {
         h('span', { class: 'print-no', text: `${i + 1} / ${nb.pages.length}` })),
       h('h1', { class: 'print-title', text: page.title })),
     h('ol', { class: 'print-sentences' }, page.sentences.filter(s => s.text.trim()).map(s =>
-      h('li', { class: 'print-sentence' }, h('div', { class: 'strip' }, stripElements(h, ctx.cellsForSentence(s))))))));
+      h('li', { class: 'print-sentence' }, printStrip(ctx, s))))));
   root.replaceChildren(...sections);
   return root;
+}
+
+function printStrip(ctx, s) {
+  const { h } = ctx;
+  const cells = ctx.cellsForSentence(s);
+  const roles = ctx.settings().logicalAnalysis;
+  return h('div', { class: roles ? 'strip has-roles' : 'strip' }, ctx.stripChildren ? ctx.stripChildren(s, cells) : stripElements(h, cells));
 }
 
 export function clearPrintView(ctx) {

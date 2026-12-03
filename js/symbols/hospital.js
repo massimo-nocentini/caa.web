@@ -121,13 +121,17 @@ const svgOspedale = (() => {
 })();
 
 const svgStanza = (() => {
-  // the child's hospital room seen from the doorway: back wall with a window and a door,
-  // the floor line, and the bed standing on it (the old perspective box was too abstract)
+  // hospital room elevation standing solidly on y = 92: open walls + ceiling,
+  // window on upper-left, neatly spaced bed below it, and door cleanly on the right
   const o = [];
-  o.push(rect(8, 10, 84, 82, 3, W), line(8, 84, 92, 84));
-  o.push(rect(16, 18, 26, 21, 2, W), line(29, 18, 29, 39), line(16, 28.5, 42, 28.5));
-  o.push(rect(71, 32, 15, 52, 1.5, W), circle(75, 60, 1.8, DOT));
-  o.push(bed({ x: 40, y: 84, w: 58, rails: false }));
+  o.push(path(['M', [10, 92], 'L', [10, 14], 'L', [90, 14], 'L', [90, 92]], W));
+  o.push(line(6, 92, 94, 92));
+  // window (upper-left)
+  o.push(rect(18, 22, 24, 20, 2, W), line(30, 22, 30, 42), line(18, 32, 42, 32));
+  // door (right, clear gap from the bed)
+  o.push(rect(67, 42, 17, 50, 1.5, W), circle(71, 68, 2, DOT));
+  // hospital bed standing on the floor line, centred cleanly between wall and door
+  o.push(bed({ x: 39, y: 92, w: 44, rails: false }));
   return o.join('');
 })();
 
@@ -175,18 +179,20 @@ const svgSciroppo = (() => {
 const svgSiringa = rot(-38, 50, 50, syringeH(8, 50, 84, 22));
 
 const svgAgo = (() => {
-  // hypodermic needle without a syringe: long needle with a bevelled point, a cone that
-  // narrows towards the needle and a chunky ribbed hub (so it cannot read as a lamp or a pin);
-  // a drop hangs from the sharp tip.
+  // detachable hypodermic needle oriented top-left → bottom-right (+35° so it never hides
+  // under the -45° red negation bar and stands apart from siringa/termometro):
+  // compact Luer hub + slender steel needle tapering to a sharp bevel point + tiny gleam
   const inner = [
-    line(16, 50, 58, 50),
-    path(['M', [14, 50], 'L', [24, 46], 'L', [24, 50], 'Z'], K),
-    path(['M', [57, 47.5], 'L', [64, 42], 'L', [64, 58], 'L', [57, 52.5], 'Z'], W),
-    rect(64, 38, 24, 24, 4, W),
-    thin(line(72, 38, 72, 62) + line(80, 38, 80, 62), 2.6),
+    // compact Luer hub on the left (open back flange + slim barrel + tapered nose cone)
+    rect(12, 42, 5.5, 16, 1.8, W),
+    rect(17.5, 44.5, 13, 11, 1.8, W),
+    path(['M', [30.5, 45.5], 'L', [39, 48.2], 'L', [39, 51.8], 'L', [30.5, 54.5], 'Z'], W),
+    // long, slender steel needle shaft ending in a razor-sharp bevel tip (no bulky arrowhead)
+    line(39, 50, 80, 50),
+    path(['M', [77, 48.2], 'L', [90, 50], 'L', [77, 51.8], 'Z'], `${K} stroke-width="1.2"`),
   ].join('');
-  // tip after the rotation ≈ (23.2, 72.5)
-  return rot(-38, 50, 50, inner) + drop(22, 84, 10, { filled: true }) + sparkle(14, 64, 7);
+  // rotated +35° around (50, 50): hub near (22, 31), sharp tip near (82, 72)
+  return rot(35, 50, 50, inner) + sparkle(86, 61, 6.5);
 })();
 
 const svgTermometro = (() => {
@@ -253,14 +259,36 @@ const svgBenda = (() => {
 })();
 
 const svgGesso = (() => {
-  // close-up: raised forearm in a big white cast (with a child's doodles); the fingers and the
-  // thumb come out of the top, like a real arm cast.
+  // close-up of a bent arm in a chunky white L-shaped plaster cast: natural short-sleeve
+  // shoulder at top-left, clearly separated thumb + fingers emerging on the right (never reads
+  // as a boot), and a warm signed heart doodle on the cast
   const o = [];
-  o.push(hand({ x: 50, y: 36, size: 56, kind: 'open' }));
-  o.push(rect(30, 50, 40, 42, 8, W));
-  // padded rim of the cast around the palm
-  o.push(rect(28, 45, 44, 10, 5, W));
-  o.push(heart(50, 68, 15), star(41, 84, 5.5), star(59, 83, 4.5));
+  // short shirt sleeve + bare upper arm entering the top of the cast
+  o.push(tube([[27, 22], [27, 37]], 11));
+  o.push(path(['M', [14, 13], 'Q', [27, 10], [40, 14], 'L', [38, 26], 'L', [16, 26], 'Z'], W));
+  // clear open thumb + 3 distinct rounded fingers emerging from the right wrist opening (x <= 91)
+  o.push(path([
+    'M', [63, 60], 'L', [69, 60],
+    // raised thumb
+    'Q', [70, 48], [76, 48], 'Q', [80, 48], [79, 55], 'L', [78, 59],
+    // index finger
+    'L', [87, 58], 'Q', [91, 58], [91, 61.8], 'Q', [91, 65.5], [87, 65.5], 'L', [79, 65.5],
+    // middle finger
+    'L', [88, 66.5], 'Q', [91.5, 66.5], [91.5, 70], 'Q', [91.5, 73.2], [88, 73.2], 'L', [79, 73.2],
+    // ring/pinky finger
+    'L', [84, 74.2], 'Q', [87.5, 74.7], [87, 78], 'Q', [86.5, 81], [81, 81], 'L', [63, 80], 'Z',
+  ], W));
+  // chunky L-shaped plaster cast wrapping upper arm, elbow and forearm
+  o.push(path([
+    'M', [15, 36], 'L', [39, 36], 'L', [39, 55], 'Q', [39, 58], [42, 58], 'L', [65, 58],
+    'Q', [68, 58], [68, 61], 'L', [68, 79], 'Q', [68, 82], [65, 82], 'L', [27, 82],
+    'Q', [15, 82], [15, 70], 'Z',
+  ], W));
+  // soft padded rims at both ends of the cast
+  o.push(rect(13, 33, 28, 6.5, 3.2, W), rect(63, 56, 6.5, 28, 3.2, W));
+  // friendly signed doodle on the forearm cast + light plaster wrap line
+  o.push(heart(50, 70, 12.5));
+  o.push(thin(path(['M', [19, 48], 'Q', [27, 50], [35, 48]]), 2.2));
   return o.join('');
 })();
 
@@ -351,40 +379,45 @@ const svgEcografia = (() => {
 })();
 
 const svgPrelievo = (() => {
-  // blood test: forearm lying across the bottom, a small needle in the inner elbow and a
-  // big upright test tube already half full of (black) blood. No tourniquet: less clutter.
+  // blood test (bold 3-part composition readable at 48px):
+  // forearm safely inside x >= 7 at bottom-left, one big upright test tube with dark blood
+  // + falling drop on upper-right, and a clean needle + smooth curved tube with flow arrow
   const o = [];
-  o.push(forearm(14, 56, 76, 16), sleeve(6, 76, 16));
-  // needle + hub (butterfly wings) entering the arm from above
-  o.push(thin(line(36, 70, 42, 62), 2.8));
-  o.push(rot(-52, 45, 58, rect(40, 54.5, 11, 7, 2, W)));
-  // thin tube from the needle up to the test tube
-  o.push(path(['M', [49, 54], 'Q', [56, 46], [56, 36]]));
-  // test tube with blood
-  o.push(path(['M', [48, 16], 'L', [48, 30], 'A', '8 8 0 0 0', [64, 30], 'L', [64, 16]], W));
-  o.push(path(['M', [48, 21], 'L', [48, 30], 'A', '8 8 0 0 0', [64, 30], 'L', [64, 21], 'Z'], K));
-  o.push(rect(46, 9, 20, 7, 2.5, K));
-  o.push(drop(78, 30, 13, { filled: true }));
+  o.push(forearm(17, 49, 80, 14), rect(7, 70, 11, 20, 3, W));
+  // crisp needle entering the inner elbow + smooth flexible tube curving into the top of the test tube
+  o.push(thin(line(31, 72, 38, 61), 2.8));
+  o.push(path(['M', [38, 61], 'Q', [41, 24], [64, 21]]));
+  // bold upward-right flow arrow in the open space under the curve
+  o.push(thin(arrow(45, 52, 57, 40, { size: 6.5 }), 2.6));
+  // big upright test tube well clear of the thumb (cap + clear upper half with falling drop + dark blood)
+  o.push(path(['M', [66, 17], 'L', [66, 44], 'A', '10 10 0 0 0', [86, 44], 'L', [86, 17], 'Z'], W));
+  o.push(path(['M', [66, 35], 'L', [66, 44], 'A', '10 10 0 0 0', [86, 44], 'L', [86, 35], 'Z'], K));
+  o.push(drop(76, 26, 7.5, { filled: true }));
+  o.push(rect(64, 10, 24, 8, 2.5, K));
   return o.join('');
 })();
 
 const svgPuntura = (() => {
-  const o = { child: true, scale: 1.12, x: 38, expr: 'neutral', hair: 'short' };
+  const o = { child: true, scale: 1.08, x: 34, expr: 'neutral', hair: 'short' };
   const p = personPoints(o);
-  // syringe tip touching the upper arm (front arm, viewer's right)
-  const tx = p.elbow.front.x + 2.5, ty = p.elbow.front.y - 8;
-  // (the old pain marks landed on the torso and read as a stain: removed)
-  return person(o) + rot(-40, tx, ty, syringeH(tx, ty, 54, 16, { fill: 0.5 }));
+  // syringe tip touching the outer upper arm, staying safely inside x <= 92
+  const tx = p.elbow.front.x + 2, ty = p.elbow.front.y - 8;
+  return person(o) + rot(-30, tx, ty, syringeH(tx, ty, 46, 15, { fill: 0.5 }));
 })();
 
 const svgEsame = (() => {
+  // medical check-up chart: clipboard with bold medical '+' header + 2 roomy checked items,
+  // inspected by a clean magnifying glass (kept safely inside 6..94)
   const o = [];
-  o.push(rect(16, 16, 52, 74, 4, W));
-  o.push(rect(32, 10, 20, 10, 3, W));
-  for (const y of [34, 50, 66]) o.push(check(25, y, 10), line(34, y, 58, y));
+  o.push(rect(14, 16, 54, 74, 4, W));
+  o.push(rect(30, 9, 22, 11, 3, W));
+  // bold medical plus at top of chart (marks it clearly as a medical exam, not homework)
+  o.push(plusSign(41, 34, 15, { bold: true }));
+  // two bold check rows
+  for (const y of [54, 71]) o.push(check(25, y, 11), line(35, y, 56, y));
   // magnifying glass
-  o.push(tube([[80, 80], [90, 90]], 5));
-  o.push(circle(70, 70, 14, W), thin(path(['M', [62, 66], 'Q', [64, 61], [69, 60]]), 2.4));
+  o.push(tube([[79, 77], [88, 86]], 5));
+  o.push(circle(69, 67, 14.5, W), thin(path(['M', [61, 63], 'Q', [63, 58], [68, 57]]), 2.4));
   return o.join('');
 })();
 
@@ -403,19 +436,19 @@ const svgOperazione = (() => {
 })();
 
 const svgAnestesia = (() => {
-  // sleeping child's face with a round mask over nose and mouth; one hose goes straight down
-  // (no loop around the chin) and "zzz" says "you will sleep".
+  // sleeping child's face with a round mask over nose and mouth; one hose curves cleanly
+  // inside the box (no edge clipping) and "zzz" says "you will sleep".
   const o = [];
-  const hx = 44, hy = 46, r = 31;
+  const hx = 42, hy = 45, r = 29;
   o.push(head({ x: hx, y: hy, r, expr: 'calm', hair: 'short' }));
   // elastic strap from the mask to the sides of the head
-  o.push(thin(line(hx - r + 1, hy + 6, hx - 13, hy + 13) + line(hx + r - 1, hy + 6, hx + 13, hy + 13), 2.6));
+  o.push(thin(line(hx - r + 1, hy + 5, hx - 12, hy + 12) + line(hx + r - 1, hy + 5, hx + 12, hy + 12), 2.6));
   // mask: cushion + cone, covering the smile drawn by 'calm'
-  o.push(path(['M', [hx - 15, hy + 14], 'Q', [hx, hy + 4], [hx + 15, hy + 14], 'Q', [hx + 15, hy + 27], [hx, hy + 29], 'Q', [hx - 15, hy + 27], [hx - 15, hy + 14], 'Z'], W));
-  o.push(rect(hx - 5, hy + 29, 10, 6, 2, W));
-  // hose down to the bottom edge
-  o.push(ctube(['M', [hx, hy + 36], 'L', [hx, 82], 'Q', [hx, 90], [hx + 10, 90], 'L', [92, 90]], 5));
-  o.push(zzz(72, 32, 20));
+  o.push(path(['M', [hx - 14, hy + 13], 'Q', [hx, hy + 4], [hx + 14, hy + 13], 'Q', [hx + 14, hy + 25], [hx, hy + 27], 'Q', [hx - 14, hy + 25], [hx - 14, hy + 13], 'Z'], W));
+  o.push(rect(hx - 4.5, hy + 27, 9, 5.5, 2, W));
+  // hose curving cleanly down-right, ending safely inside 6..94
+  o.push(ctube(['M', [hx, hy + 33], 'L', [hx, 80], 'Q', [hx, 88], [hx + 10, 88], 'L', [86, 88]], 4.5));
+  o.push(zzz(69, 32, 20));
   return o.join('');
 })();
 
@@ -429,22 +462,27 @@ const svgMascherina = (() => {
   return o.join('');
 })();
 
-// guanto: a PAIR of medical gloves (one behind the other), each with a long flared
-// cuff and a rolled rim, and a dotted seam inside the fingers: it must not read as
-// the bare hand of body/mano or the wrist of body/polso
+// guanto: ONE bold medical glove (never doubled in singular, so plural 'guanti' renders
+// cleanly as a pair!) with a flared gauntlet cuff, rolled bead rim, and a bold '+' emblem
+// on the palm so it cannot be confused with body/mano or body/polso.
 const svgGuanto = (() => {
-  const glove = (x, y, k) => {
-    // hand part (kit open hand), then the flared cuff drawn OVER the wrist, then the rolled rim
-    const wy = y + 18 * k, by = y + 48 * k;
-    const cuff = path(['M', [x - 12.5 * k, wy], 'L', [x - 20 * k, by], 'Q', [x - 3 * k, by + 5 * k], [x + 14 * k, by], 'L', [x + 9 * k, wy],
-      'Q', [x - 2 * k, wy + 3 * k], [x - 12.5 * k, wy], 'Z'], W);
-    const rim = path(['M', [x - 19 * k, by - 7 * k], 'Q', [x - 3 * k, by - 2 * k], [x + 13.5 * k, by - 7 * k]]);
-    const dots = (x0, y0, x1, y1) => line(x0, y0, x1, y1, 'stroke-dasharray="0.1 5"');
-    const seam = thin(dots(x - 3.6 * k, y - 24 * k, x - 3.6 * k, y - 9 * k) + dots(x + 4.2 * k, y - 22 * k, x + 4.2 * k, y - 9 * k) +
-      dots(x - 11.5 * k, y - 19 * k, x - 11 * k, y - 7 * k), 2.6);
-    return hand({ x, y, size: 60 * k, kind: 'open' }) + seam + cuff + rim;
-  };
-  return rot(-14, 34, 50, glove(34, 40, 0.78)) + rot(8, 63, 50, glove(63, 44, 0.86));
+  const x = 51, y = 40;
+  const wy = y + 20, by = y + 48;
+  // flared medical cuff drawn over the wrist
+  const cuff = path([
+    'M', [x - 13, wy], 'L', [x - 20, by], 'Q', [x - 2, by + 4], [x + 15, by], 'L', [x + 9, wy],
+    'Q', [x - 2, wy + 2.5], [x - 13, wy], 'Z',
+  ], W);
+  // rolled rubber bead rim at the bottom edge of the cuff
+  const rim = path([
+    'M', [x - 21, by - 5.5], 'Q', [x - 2, by - 1.5], [x + 16, by - 5.5],
+    'Q', [x + 18, by - 2], [x + 15, by + 1.5], 'Q', [x - 2, by + 5.5], [x - 20, by + 1.5],
+    'Q', [x - 23, by - 2], [x - 21, by - 5.5], 'Z',
+  ], W);
+  return rot(-10, 50, 50,
+    hand({ x, y, size: 58, kind: 'open' }) +
+    cuff + rim +
+    plusSign(x - 1, y + 8, 12, { bold: true }));
 })();
 
 const svgStetoscopio = (() => {
@@ -459,30 +497,46 @@ const svgStetoscopio = (() => {
 })();
 
 const svgPressione = (() => {
-  // blood pressure: arm with a wide cuff, one tube up to a big round dial. The pump bulb was
-  // dropped (children mostly see automatic cuffs, and it cluttered the picture).
+  // blood pressure: bent arm emerging from a short t-shirt sleeve, wide cuff wrapped clearly
+  // around the UPPER arm (never looks like a wristwatch), graceful U-tube to a big round dial
   const o = [];
-  o.push(forearm(14, 56, 76, 15), sleeve(6, 76, 15));
-  o.push(rect(20, 61, 30, 30, 6, W), thin(line(27, 61, 27, 91) + line(43, 61, 43, 91), 2.4));
-  // tube from the cuff to the dial
-  o.push(path(['M', [35, 61], 'Q', [34, 38], [44, 33]]));
-  // dial
-  const gx = 64, gy = 32, gr = 21;
+  // bent arm: upper arm down on left, elbow at bottom-left, forearm resting along bottom + simple hand
+  o.push(tube([[24, 22], [24, 77], [58, 77]], 13));
+  // natural short t-shirt sleeve at top of the upper arm (no floating sausage cap)
+  o.push(path(['M', [11, 13], 'Q', [24, 10], [37, 14], 'L', [35, 25], 'L', [13, 25], 'Z'], W));
+  o.push(path([
+    'M', [56, 69], 'L', [63, 69], 'Q', [66, 61], [71, 61], 'Q', [75, 61], [74, 66], 'Q', [73, 70], [77, 70],
+    'L', [84, 71], 'Q', [90, 71], [90, 77], 'Q', [90, 84], [84, 84], 'L', [56, 85],
+  ], W));
+  o.push(thin(line(75, 77, 86, 77), 2.2));
+  // wide upper-arm pressure cuff with bold wrap stripes
+  o.push(rect(11, 31, 26, 27, 5, W));
+  o.push(thin(line(11, 39, 37, 39) + line(11, 50, 37, 50), 2.5));
+  // graceful U-curved rubber hose from the cuff to the bottom of the dial
+  o.push(path(['M', [37, 50], 'Q', [49, 61], [63, 52]]));
+  // big clear pressure dial gauge in the open upper-right space
+  const gx = 69, gy = 33, gr = 20;
   o.push(circle(gx, gy, gr, W));
   const ticks = [];
-  for (let i = 0; i < 7; i++) { const a = (-210 + i * 40) * Math.PI / 180; ticks.push(line(gx + Math.cos(a) * 14, gy + Math.sin(a) * 14, gx + Math.cos(a) * 17, gy + Math.sin(a) * 17)); }
-  o.push(thin(ticks.join(''), 2.4), line(gx, gy, gx + 10, gy - 9), circle(gx, gy, 3.2, DOT));
+  for (let i = 0; i < 7; i++) { const a = (-210 + i * 40) * Math.PI / 180; ticks.push(line(gx + Math.cos(a) * 13, gy + Math.sin(a) * 13, gx + Math.cos(a) * 16.5, gy + Math.sin(a) * 16.5)); }
+  o.push(thin(ticks.join(''), 2.4), line(gx, gy, gx + 10, gy - 8), circle(gx, gy, 3.2, DOT));
   return o.join('');
 })();
 
 const svgSaturimetro = (() => {
+  // fingertip pulse oximeter: pointing hand safely inside x >= 7, index finger clearly entering
+  // a single cohesive clip-on oximeter housing displaying a bold pulse spike + heart above
   const o = [];
-  o.push(hand({ x: 38, y: 58, size: 54, kind: 'point' }));
-  // clip on the fingertip with a small pulse screen
-  o.push(rect(52, 37, 32, 24, 6, W), line(52, 49, 84, 49));
-  o.push(rect(57, 25, 22, 12, 2.5, W));
-  o.push(thin(polyline([[59, 32], [64, 32], [66, 27], [69, 35], [71, 31], [77, 31]]), 2));
-  o.push(heart(88, 28, 10, { filled: true }));
+  o.push(hand({ x: 35, y: 61, size: 49, kind: 'point' }));
+  // cohesive clothespin-like oximeter clip clamped onto the fingertip
+  o.push(rect(50, 35, 40, 30, 7, W));
+  // clamp mouth line on the left showing the upper/lower jaws gripping the finger
+  o.push(line(50, 57, 65, 57));
+  // clean display window on top face with ONE bold, readable heartbeat pulse spike
+  o.push(rect(56, 39, 28, 13, 2.5, W));
+  o.push(thin(polyline([[58, 46.5], [64, 46.5], [67, 41], [71, 50], [74, 45.5], [82, 45.5]]), 2.4));
+  // friendly heart floating cleanly above the clip
+  o.push(heart(70, 21, 14, { filled: true }));
   return o.join('');
 })();
 
@@ -513,11 +567,19 @@ const svgCampanello = (() => {
 })();
 
 const svgVisita = (() => {
-  const doc = { x: 30, scale: 0.9, facing: 'right', extra: 'coat stethoscope', arms: ['offer', 'down'], hair: 'short' };
-  const kid = { x: 73, scale: 0.92, child: true, facing: 'left', expr: 'happy', hair: 'ponytail' };
+  // doctor genuinely examining the child: doctor's outstretched hand holds the stethoscope
+  // chestpiece directly on the child's chest, with the tube looping smoothly from the doctor's collar
+  const doc = { x: 30, scale: 0.88, facing: 'right', extra: 'coat', arms: ['offer', 'down'], hair: 'short' };
+  const kid = { x: 70, scale: 0.92, child: true, facing: 'left', expr: 'happy', hair: 'ponytail' };
   const pd = personPoints(doc);
-  const h = pd.hand.front;
-  return person(kid) + person(doc) + circle(h.x + 3, h.y + 2, 4.5, W);
+  const pk = personPoints(kid);
+  // chestpiece placed right where the doctor's hand reaches the child's chest
+  const cx = pk.chest.x - 5, cy = pk.chest.y;
+  const collarX = pd.chest.x + 2, collarY = pd.chest.y - 6;
+  const steth = thin(path(['M', [collarX - 6, collarY - 4], 'Q', [collarX - 4, collarY + 8], [collarX + 3, collarY + 8],
+    'C', [collarX + 12, collarY + 9], [cx - 10, cy + 12], [cx, cy]]), 2.8) +
+    circle(cx, cy, 4.8, W) + circle(cx, cy, 1.5, DOT);
+  return person(kid) + person(doc) + steth;
 })();
 
 const svgMale = (() => {
@@ -557,18 +619,19 @@ const svgAscensore = (() => {
 })();
 
 const svgSalaAttesa = (() => {
-  // a child waiting on a real (tall) chair, feet dangling, next to a row of empty chairs,
-  // with a wall clock: "the room where we wait". The kit's sitting child sits on a very low
-  // seat, so the figure is lifted (y < GROUND) and the chair legs reach the floor.
-  const o = { legs: 'sit', facing: 'right', x: 24, y: 80, expr: 'bored', child: true, scale: 1 };
+  // hospital waiting room: a row of 3 connected chairs (lower backrest so the wall above is
+  // completely open), child waiting on the left seat, and a crisp wall clock with plenty of air
+  const o = { legs: 'sit', facing: 'right', x: 23, y: 86, expr: 'bored', child: true, scale: 0.94 };
   const p = personPoints(o);
   const seat = p.seat.y, depth = Math.abs(p.seat.knee.x - p.seat.back) + 2;
   const parts = [];
-  parts.push(chair({ x: (p.seat.back + p.seat.knee.x) / 2 + 1, seat, depth, back: 34 }));
+  // connecting bench bar under the 3 waiting-room chairs
+  parts.push(line(14, seat + 5, 86, seat + 5));
+  parts.push(chair({ x: (p.seat.back + p.seat.knee.x) / 2 + 1, seat, depth, back: 22 }));
   parts.push(person(o));
-  for (const cx of [62, 84]) parts.push(chair({ x: cx, seat, depth: 17, back: 34 }));
-  // wall clock above the empty chairs
-  parts.push(circle(73, 24, 12, W), polyline([[73, 17], [73, 24], [79, 27]]));
+  for (const cx of [56, 79]) parts.push(chair({ x: cx, seat, depth: 16, back: 22 }));
+  // wall clock hung cleanly in the open wall space above the empty chairs (no collision)
+  parts.push(circle(68, 26, 13, W), polyline([[68, 18], [68, 26], [74, 29]]));
   return parts.join('');
 })();
 
@@ -601,12 +664,17 @@ const svgVaccino = (() => {
 })();
 
 const svgCura = (() => {
-  // "the treatment that makes you better": a big heart with a plaster across it, and a sparkle
-  // (the previous palm-up hand read as a flat flipper)
-  const o = [heart(50, 54, 66)];
-  o.push(rot(-35, 50, 54, rect(25, 44, 50, 20, 10, W) + rect(42, 45, 16, 18, 3, W) +
-    [31, 37, 63, 69].map(x => circle(x, 50, 1.4, DOT) + circle(x, 58, 1.4, DOT)).join('')));
-  o.push(sparkle(86, 18, 8), sparkle(13, 20, 5.5));
+  // "medical care / treatment that helps you heal": a big friendly heart with a bold medical '+'
+  // inside, gently cradled by two warm symmetric cupping hands below, with small sparkles
+  const o = [];
+  o.push(heart(50, 42, 54));
+  o.push(plusSign(50, 40, 18, { bold: true }));
+  // two warm symmetric cupping hands curving around the lower sides of the heart into clean wrists
+  o.push(path(['M', [14, 64], 'Q', [12, 78], [26, 86], 'L', [42, 90], 'Q', [46, 90], [46, 85],
+    'Q', [46, 81], [41, 80], 'L', [30, 77], 'Q', [22, 74], [20, 63], 'Q', [17, 59], [14, 64], 'Z'], W));
+  o.push(path(['M', [86, 64], 'Q', [88, 78], [74, 86], 'L', [58, 90], 'Q', [54, 90], [54, 85],
+    'Q', [54, 81], [59, 80], 'L', [70, 77], 'Q', [78, 74], [80, 63], 'Q', [83, 59], [86, 64], 'Z'], W));
+  o.push(sparkle(16, 22, 6.5), sparkle(84, 22, 6.5));
   return o.join('');
 })();
 
@@ -637,24 +705,25 @@ const svgTac = (() => {
 })();
 
 const svgAerosol = (() => {
+  // awake child with nebuliser mask + cup, bold readable mist puffs floating into the open
+  // upper-right space, and a clean compressor machine below-right (clearly distinct from 'anestesia')
   const o = [];
-  const hx = 45, hy = 44, r = 26;
-  // awake child (eyes open, unlike 'anestesia'; pigtails looked like headphones at small size)
+  const hx = 36, hy = 38, r = 24;
   o.push(head({ x: hx, y: hy, r, expr: 'neutral', hair: 'short' }));
   const my = hy + 0.36 * r;
-  o.push(thin(line(hx - r, hy + 2, hx - 11, my - 2) + line(hx + r, hy + 2, hx + 11, my - 2), 2.6));
-  o.push(path(['M', [hx - 12, my - 5], 'Q', [hx, my - 14], [hx + 12, my - 5], 'L', [hx + 9, my + 9], 'Q', [hx, my + 13], [hx - 9, my + 9], 'Z'], W));
+  o.push(thin(line(hx - r, hy + 2, hx - 11, my - 2) + line(hx + r, hy + 2, hx + 11, my - 2), 2.5));
+  o.push(path(['M', [hx - 11, my - 5], 'Q', [hx, my - 13], [hx + 11, my - 5], 'L', [hx + 8.5, my + 9], 'Q', [hx, my + 12], [hx - 8.5, my + 9], 'Z'], W));
   // nebuliser cup under the mask
-  o.push(rect(hx - 6, my + 12, 12, 12, 3, W));
-  // tube to the machine
-  o.push(path(['M', [hx, my + 24], 'Q', [hx, 92], [66, 86]]));
-  // the nebuliser machine: a box with a carrying handle and a knob (not a phone)
-  o.push(path(['M', [70, 76], 'L', [70, 70], 'Q', [70, 67], [73, 67], 'L', [83, 67], 'Q', [86, 67], [86, 70], 'L', [86, 76]]));
-  o.push(rect(62, 76, 30, 16, 3, W), circle(84, 84, 3.5, W), thin(line(68, 81, 76, 81) + line(68, 86, 76, 86), 2.2));
-  // mist puffs escaping beside the mask (the cue that tells aerosol from anaesthesia)
-  const puff = (x, y, k) => path(['M', [x - 6 * k, y + 3 * k], 'A', `${r1(4 * k)} ${r1(4 * k)} 0 0 1`, [x - 3 * k, y - 3 * k],
-    'A', `${r1(5 * k)} ${r1(5 * k)} 0 0 1`, [x + 5 * k, y - 3 * k], 'A', `${r1(4 * k)} ${r1(4 * k)} 0 0 1`, [x + 6 * k, y + 3 * k], 'Z'], W);
-  o.push(thin(puff(hx + 25, my + 2, 1.3) + puff(hx + 36, my - 10, 1), 2.6));
+  o.push(rect(hx - 5.5, my + 11, 11, 12, 3, W));
+  // smooth tube to the nebuliser machine
+  o.push(path(['M', [hx, my + 23], 'Q', [hx, 84], [58, 80]]));
+  // nebuliser compressor box with handle and bold power button
+  o.push(path(['M', [67, 70], 'L', [67, 64], 'Q', [67, 61], [70, 61], 'L', [79, 61], 'Q', [82, 61], [82, 64], 'L', [82, 70]]));
+  o.push(rect(58, 70, 32, 20, 3.5, W), circle(81, 80, 4, W), thin(line(64, 77, 72, 77) + line(64, 83, 72, 83), 2.4));
+  // bold mist puffs clearly rising on the right
+  const puff = (x, y, k) => path(['M', [x - 7 * k, y + 3.5 * k], 'A', `${r1(4.5 * k)} ${r1(4.5 * k)} 0 0 1`, [x - 3.5 * k, y - 3.5 * k],
+    'A', `${r1(5.5 * k)} ${r1(5.5 * k)} 0 0 1`, [x + 5.5 * k, y - 3.5 * k], 'A', `${r1(4.5 * k)} ${r1(4.5 * k)} 0 0 1`, [x + 7 * k, y + 3.5 * k], 'Z'], W);
+  o.push(puff(71, 45, 1.22), puff(82, 28, 0.98));
   return o.join('');
 })();
 
@@ -662,11 +731,11 @@ const svgAerosol = (() => {
 
 // mal di testa / mal di pancia: a child in pyjamas holding the sore spot, pain marks around it
 const svgMalDiTesta = (() => {
-  const o = { x: 50, child: true, scale: 1.2, arms: ['head', 'down'], expr: 'pain', hair: 'short', extra: 'pyjamas' };
+  // both hands holding the temples, pain marks radiating cleanly above the crown (no collision
+  // with the raised arms and safely inside y >= 8 with free top corners)
+  const o = { x: 50, child: true, scale: 1.04, arms: 'head', expr: 'pain', hair: 'short', extra: 'pyjamas' };
   const p = personPoints(o);
-  // pain marks on both sides of the head (not above it: the top edge stays free)
-  return person(o) + painMarks(p.head.x, p.head.y, { r: p.head.r + 5, n: 3, len: 8, angle: 192, spread: 54 }) +
-    painMarks(p.head.x, p.head.y, { r: p.head.r + 5, n: 3, len: 8, angle: -12, spread: 54 });
+  return person(o) + painMarks(p.head.x, p.head.y, { r: p.head.r + 4.5, n: 3, len: 8, angle: -90, spread: 64 });
 })();
 const svgMalDiPancia = (() => {
   const o = { x: 50, child: true, scale: 1.2, arms: 'hands-on-belly', expr: 'pain', hair: 'short', extra: 'pyjamas' };

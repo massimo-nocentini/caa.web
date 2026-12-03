@@ -2,11 +2,13 @@
 // articles) and numbers 1..10. Original line pictograms built on kit.js.
 // Layout conventions used in this file:
 //  * questions: the concept on the left half (x 6..60) + a big bold "?" on the right;
-//  * time words: a shared calendar (ieri/oggi/domani/sempre/mai) or clock (quando/presto/tardi);
-//  * spatial prepositions: a table (su/sopra/sotto), an open glass jar (in/dentro/fuori)
-//    or a box (di/vicino/lontano) with a solid black ball as the focal point;
+//  * time words: a shared calendar (ieri/oggi/domani/sempre/mai), clock (quando/presto/tardi)
+//    or First-Then step cards 1→2 (prima/dopo);
+//  * spatial prepositions: a table (su/sopra/sotto), an open-top box (in/dentro/fuori)
+//    or a square (di/con/vicino/lontano) with a solid black focal shape;
 //  * courtesy words share one family: grazie (happy child + heart in a speech bubble),
-//    scusa (sad child + broken heart in a bubble), prego (mirrored child, open palm, smile in a bubble);
+//    scusa (sad child + broken heart in a bubble), prego (mirrored child, open palm, smile in a bubble),
+//    aiuto (pyjama child waving + "!" in a bubble);
 //  * numbers: stroke-drawn digit on top, counting dots below (rows of 5).
 import {
   GROUND, r1, path, circle, ellipse, line, polyline, rect,
@@ -80,22 +82,82 @@ function table(top = 52, x0 = 18, x1 = 82) {
 }
 
 /**
- * Open glass jar (container for in/dentro/fuori): elliptical open mouth on top,
- * rounded shoulders and body. (x0, y0) = left end of the mouth, w × h overall.
+ * Open-top cardboard box (container for in/dentro/fuori): crisp flat base,
+ * vertical walls, and two small outward top flaps so it reads as a box, not a jar.
  */
-function jar(x0, y0, w, h) {
-  const nk = 5;
-  return ellipse(x0 + w / 2, y0 + 4, w / 2 - nk, 5, W) +
-    path(['M', [x0 + nk + 2, y0 + 8], 'Q', [x0, y0 + 10], [x0, y0 + 22], 'L', [x0, y0 + h - 8], 'Q', [x0, y0 + h], [x0 + 8, y0 + h],
-      'L', [x0 + w - 8, y0 + h], 'Q', [x0 + w, y0 + h], [x0 + w, y0 + h - 8], 'L', [x0 + w, y0 + 22], 'Q', [x0 + w, y0 + 10], [x0 + w - nk - 2, y0 + 8]]);
+function openBox(x0, y0, w, h) {
+  const fl = Math.max(6, Math.min(8.5, w * 0.15));
+  const fy = Math.max(4.5, Math.min(6, h * 0.12));
+  return path([
+    'M', [x0 - fl, y0 - fy], 'L', [x0, y0], 'L', [x0, y0 + h - 5],
+    'Q', [x0, y0 + h], [x0 + 5, y0 + h], 'L', [x0 + w - 5, y0 + h],
+    'Q', [x0 + w, y0 + h], [x0 + w, y0 + h - 5], 'L', [x0 + w, y0], 'L', [x0 + w + fl, y0 - fy],
+  ], W);
+}
+
+/** First-Then (1 → 2) sequence card for prima (mark=1) / dopo (mark=2). */
+function firstThen(mark) {
+  const card = (x, num, active) => {
+    const w = 31, h = 44, y = 42;
+    const d = digit(num, x + 7, y + 9, 17, 26);
+    const box = rect(x, y, w, h, 6, active ? K : W);
+    const dSvg = active ? `<g stroke="#fff" ${sw(4.8)}>${d}</g>` : `<g ${sw(4)}>${d}</g>`;
+    return box + dSvg;
+  };
+  const px = mark === 1 ? 22.5 : 77.5;
+  const ptr = line(px, 12, px, 28, sw(5)) + path(['M', [px - 9, 23], 'L', [px + 9, 23], 'L', [px, 35], 'Z'], K);
+  return card(7, 1, mark === 1) + arrow(42, 64, 58, 64, { size: 7 }) + card(62, 2, mark === 2) + ptr;
+}
+
+/**
+ * Two hands pressed flat together ("mani giunte" — per favore): symmetrical
+ * upright palms meeting along a crisp centre seam, sleeve cuffs at the wrists,
+ * and three gentle warmth rays above the fingertips.
+ */
+function prayingHands() {
+  const side = s => {
+    const X = dx => 50 + s * dx;
+    return path([
+      'M', [X(0), 21],
+      'C', [X(5), 19], [X(9), 24], [X(11.5), 35],
+      'L', [X(17.5), 57],
+      'Q', [X(20), 67], [X(14), 74],
+      'L', [X(4), 78],
+      'L', [X(0), 76], 'Z',
+    ], W) +
+    // Tucked thumb resting gently on the front of the palm
+    path([
+      'M', [X(0), 46],
+      'Q', [X(7.5), 49], [X(9), 61],
+      'Q', [X(9), 69], [X(3.5), 72],
+    ]) +
+    // Clean closed sleeve cuff angled outward at the wrist
+    path([
+      'M', [X(17), 71], 'L', [X(31), 84],
+      'L', [X(22), 92], 'L', [X(8), 78], 'Z',
+    ], W);
+  };
+  const rays = line(50, 13, 50, 7) + line(38, 16, 33, 11) + line(62, 16, 67, 11);
+  return side(-1) + side(1) + line(50, 21, 50, 76) + rays;
+}
+
+/** Soft puffy cloud (without thought dots) centred at (x,y), w × h, for "se". */
+function softCloud(x, y, w, h) {
+  const a = w / 2 * 0.86, b = h / 2 * 0.8, bumps = 8, segs = [];
+  const P0 = t => [x + Math.cos(t) * a, y + Math.sin(t) * b];
+  for (let i = 0; i <= bumps; i++) {
+    const t = 2 * Math.PI * i / bumps - Math.PI / 2;
+    if (i === 0) { segs.push('M', P0(t)); continue; }
+    const tm = t - Math.PI / bumps;
+    segs.push('Q', [x + Math.cos(tm) * a * 1.3, y + Math.sin(tm) * b * 1.34], P0(t));
+  }
+  segs.push('Z');
+  return path(segs, W);
 }
 
 /** Heart outline with a zig-zag crack (mi dispiace / scusa). */
 const brokenHeart = (x, y, s) => heart(x, y, s) +
   polyline([[x - s * 0.04, y - s * 0.36], [x + s * 0.1, y - s * 0.12], [x - s * 0.1, y + s * 0.06], [x + s * 0.06, y + s * 0.3]]);
-
-/** Solid pointer triangle (tip down) marking the item meant by prima/dopo. */
-const pointer = (x, y, s = 18) => path(['M', [x - s / 2, y], 'L', [x + s / 2, y], 'L', [x, y + s * 0.8], 'Z'], K);
 
 /** Closed cube (for "cosa"). */
 function cube(x, y, s) {
@@ -155,18 +217,6 @@ function pin(x, y, r) {
   return ellipse(x, y + r * 2.3, r * 0.9, r * 0.22) +
     path(['M', [x, y + r * 2.25], 'C', [x - r * 0.5, y + r * 1.4], [x - r, y + r * 0.8], [x - r, y], 'A', `${r1(r)} ${r1(r)} 0 1 1`, [x + r, y],
       'C', [x + r, y + r * 0.8], [x + r * 0.5, y + r * 1.4], [x, y + r * 2.25], 'Z'], W) + circle(x, y, r * 0.38, K);
-}
-
-/** Gear (how / come). */
-function gear(x, y, R, n = 8) {
-  const pts = [];
-  const rIn = R * 0.74, tw = Math.PI / n * 0.48;
-  for (let i = 0; i < n; i++) {
-    const a = 2 * Math.PI * i / n;
-    pts.push([a - Math.PI / n + tw * 0.2, rIn], [a - tw, rIn], [a - tw * 0.7, R], [a + tw * 0.7, R], [a + tw, rIn]);
-  }
-  const P = ([a, r]) => [x + Math.cos(a) * r, y + Math.sin(a) * r];
-  return path(['M', P(pts[0]), ...pts.slice(1).flatMap(p => ['L', P(p)]), 'Z'], W) + circle(x, y, R * 0.3, W);
 }
 
 /** Snail (slow → late), x,y = back end of the foot on the ground. */
@@ -232,14 +282,10 @@ const e = (id, lemma, pos, svg, more = {}) => ({ id, lemma, pos, category: 'soci
 
 const childFront = { child: true, scale: 1.2, x: 50 };
 
-// con — preposition family (ball + square, like di/e/vicino): the two things are
-// chained together (link · edge-on link · link), i.e. "tied to each other".
-const conSvg = (() => {
-  const y = 50;
-  return rect(20, y - 7, 28, 14, 7) + rect(51, y - 7, 28, 14, 7) +   // two flat links
-    rect(44.5, y - 13, 10, 26, 5, W) +                                  // the edge-on link threading them
-    ball(16, y, 11) + rect(73, y - 11, 20, 22, 3, W);
-})();
+// con — preposition family (ball + square, like vicino/e): the two things
+// nestled side-by-side inside one shared dashed circle (rhymes with insieme).
+const conSvg = circle(50, 50, 40, 'stroke-dasharray="9 6"') +
+  ball(35, 50, 12.5) + rect(52, 37.5, 25, 25, 5, W);
 
 /** Jagged "shout" burst centred at (x,y): n spikes between radii r (inner) and R (outer). */
 function burst(x, y, R, r, n = 12, rot = -90) {
@@ -254,14 +300,14 @@ function burst(x, y, R, r, n = 12, rot = -90) {
 // grazie / scusa: same child, same pose (hand on the heart), opposite feelings
 const courtesyChild = expr => ({ x: 30, scale: 1.08, child: true, facing: 'right', arms: ['hug', 'down'], expr, hair: 'curly' });
 
-// insieme — two children holding hands inside one dashed circle
+// insieme — two children holding hands neatly centred inside one dashed oval
 const svgInsieme = (() => {
-  const s = 0.86;
-  const a = { x: 36, scale: s, child: true, arms: ['out', 'down'], hair: 'short', expr: 'very-happy' };
-  const pa = personPoints(a);
-  const unit = personPoints({ child: true, arms: ['out', 'down'], x: 0, scale: s });
-  const b = { x: r1(pa.hand.front.x + unit.hand.front.x + 2), scale: s, child: true, arms: ['down', 'out'], hair: 'ponytail', extra: 'skirt', expr: 'very-happy' };
-  return ellipse(50, 55, 42, 40, 'stroke-dasharray="7 7"') + person(b) + person(a);
+  const s = 0.68, y = 80;
+  const unit = personPoints({ child: true, arms: ['out', 'down'], x: 0, y, scale: s });
+  const dx = r1(unit.hand.front.x + 1);
+  const a = { x: r1(50 - dx), y, scale: s, child: true, arms: ['out', 'down'], hair: 'short', expr: 'very-happy' };
+  const b = { x: r1(50 + dx), y, scale: s, child: true, arms: ['down', 'out'], hair: 'ponytail', extra: 'skirt', expr: 'very-happy' };
+  return ellipse(50, 52, 44, 41, 'stroke-dasharray="8 6"') + person(b) + person(a);
 })();
 
 const entries = [
@@ -280,8 +326,8 @@ const entries = [
     person(courtesyChild('very-happy')) + speechBubble(72, 26, 40, 32, { tail: 'left' }) + heart(72, 26, 20, { filled: true }),
     { synonyms: ['grazie mille'], tags: ['ringraziare', 'gentile'] }),
   e('per_favore', 'per favore', 'interj',
-    // child with both hands joined under the chin (the "please" gesture)
-    person({ ...childFront, arms: ['chin', 'chin'], expr: 'happy', hair: 'ponytail' }),
+    // two hands pressed together ("mani giunte") with a warm heart: the universal "please" gesture
+    prayingHands(),
     { synonyms: ['per piacere', 'per cortesia'], tags: ['chiedere', 'gentile'] }),
   e('prego', 'prego', 'interj',
     (() => {
@@ -299,13 +345,18 @@ const entries = [
     { synonyms: ['scusi', 'scusate', 'scusami', 'mi dispiace'], tags: ['chiedere scusa', 'dispiacere'] }),
   e('aiuto', 'aiuto', 'interj',
     (() => {
-      // a child calling for help: both arms raised high, open "O" mouth, one shout
-      // burst with "!" (calling out, not panic). Friendly dot eyes like every face.
-      const o = { x: 34, child: true, scale: 1.1, facing: 'right', arms: ['up', 'up'], expr: 'none', hair: 'short', extra: 'pyjamas', look: 0.12 };
-      const p = personPoints(o), h = p.head, cx = h.x + h.r * 0.12;
-      const face = circle(cx - h.r * 0.34, h.y - h.r * 0.04, 2, DOT) + circle(cx + h.r * 0.34, h.y - h.r * 0.04, 2, DOT) +
-        ellipse(cx, h.y + h.r * 0.46, h.r * 0.16, h.r * 0.2, K);
-      return burst(76, 56, 17, 12, 10) + bang(76, 47.5, 18) + person(o) + face;
+      // a child in hospital pyjamas calling for help: one arm raised high, waving on
+      // the open side, friendly calling face (worried brows + open white "O" mouth),
+      // and a clean speech bubble with "!" — urgent yet friendly, zero collisions.
+      const o = { x: 28, child: true, scale: 0.96, facing: 'right', arms: ['up', 'wave'], expr: 'none', hair: 'short', extra: 'pyjamas', look: 0.14 };
+      const p = personPoints(o), h = p.head, cx = h.x + h.r * 0.14;
+      const ey = h.y - h.r * 0.04, dx = h.r * 0.34, by = ey - h.r * 0.36;
+      const face = `<g ${sw(2.6)}>` +
+        path(['M', [cx - dx - 2.3, by + 1.4], 'Q', [cx - dx, by], [cx - dx + 2, by - 1.5]]) +
+        path(['M', [cx + dx + 2.3, by + 1.4], 'Q', [cx + dx, by], [cx + dx - 2, by - 1.5]]) +
+        circle(cx - dx, ey, 1.9, DOT) + circle(cx + dx, ey, 1.9, DOT) +
+        ellipse(cx, h.y + h.r * 0.44, h.r * 0.19, h.r * 0.23, W) + '</g>';
+      return person(o) + face + speechBubble(76, 24, 34, 28, { tail: 'left' }) + bang(76, 15, 18);
     })(),
     { tags: ['emergenza', 'chiamare', 'soccorso'] }),
   e('buongiorno', 'buongiorno', 'interj',
@@ -353,14 +404,18 @@ const entries = [
     person({ x: 30, scale: 1, child: true, arms: ['chin', 'down'], expr: 'neutral', look: 0.25, hair: 'curly' }) + bigQ(),
     { synonyms: ['perche', 'perchè'], tags: ['domanda', 'motivo'] }),
   e('come', 'come', 'question',
-    gear(32, 52, 24) + bigQ(),
+    // playful step-by-step winding path from a start dot directly to a star ("how do you do it?") + "?"
+    circle(14, 79, 7, W) +
+    path(['M', [21, 75], 'C', [44, 73], [16, 52], [38, 39]], 'stroke-dasharray="5.5 4.5"') +
+    polyline([[30, 38], [39, 37], [36, 46]]) +
+    star(46, 23, 12, { filled: true }) + bigQ(79, 47),
     { synonyms: ["com'"], tags: ['domanda', 'modo'] }),
   e('quanto', 'quanto', 'question',
     [[20, 72], [34, 72], [48, 72], [27, 58], [41, 58], [34, 44]].map(([x, y]) => circle(x, y, 6.5, DOT)).join('') + bigQ(),
     { synonyms: ['quanta', 'quanti', 'quante'], tags: ['domanda', 'numero', 'quantità'] }),
   e('quale', 'quale', 'question',
     // two choices and a finger pointing at them
-    ball(16, 30, 10) + rect(31, 20, 20, 20, 3) + hand({ x: 31, y: 72, size: 38, kind: 'point', rot: -90 }) + bigQ(80, 47),
+    ball(15, 25, 9.5) + rect(31, 16, 19, 19, 3, W) + hand({ x: 29, y: 71, size: 40, kind: 'point', rot: -90 }) + bigQ(80, 47),
     { synonyms: ['quali', "qual"], tags: ['domanda', 'scegliere'] }),
 
   // ── time ──
@@ -371,10 +426,10 @@ const entries = [
     clock(50, 40, 25) + path(['M', [40, 72], 'L', [60, 72], 'L', [50, 86], 'Z'], K) + line(26, 90, 74, 90),
     { synonyms: ['ora'], tags: ['tempo', 'subito'] }),
   e('dopo', 'dopo', 'adv',
-    circle(22, 60, 15) + arrow(42, 60, 56, 60, { size: 8 }) + ball(76, 60, 15) + pointer(76, 22),
+    firstThen(2),
     { synonyms: ['poi', 'più tardi'], tags: ['tempo', 'dopo'] }),
   e('prima', 'prima', 'adv',
-    ball(24, 60, 15) + arrow(44, 60, 58, 60, { size: 8 }) + circle(78, 60, 15) + pointer(24, 22),
+    firstThen(1),
     { tags: ['tempo', 'inizio'] }),
   e('sempre', 'sempre', 'adv', gridCal(true), { tags: ['tempo', 'ogni giorno'] }),
   // never: an empty calendar crossed out (sempre = every day filled)
@@ -397,7 +452,13 @@ const entries = [
 
   // ── prepositions ──
   e('di', 'di', 'prep',
-    rect(14, 34, 40, 40, 4, W) + line(54, 54, 70, 54) + circle(78, 54, 9, K),
+    // part of a whole ("belongs to"): large rounded white block with a corner notch and its matching black piece
+    path([
+      'M', [14, 41], 'Q', [14, 36], [19, 36], 'L', [39, 36], 'L', [39, 61], 'L', [64, 61],
+      'L', [64, 81], 'Q', [64, 86], [59, 86], 'L', [19, 86], 'Q', [14, 86], [14, 81], 'Z',
+    ], W) +
+    rect(66, 17, 22, 22, 4, K) +
+    arrow(63, 42, 47, 55, { size: 7 }),
     { tags: ['di chi', 'appartiene'] }),
   e('a', 'a', 'prep',
     arrow(8, 50, 48, 50, { size: 10 }) + circle(72, 50, 20, W) + circle(72, 50, 8, K),
@@ -406,13 +467,13 @@ const entries = [
     ball(22, 50, 12) + arrow(42, 50, 90, 50, { size: 10 }),
     { tags: ['partire', 'provenienza'] }),
   e('in', 'in', 'prep',
-    jar(24, 40, 52, 52) + ball(50, 70, 11) + arrow(50, 6, 50, 32, { size: 9 }),
+    openBox(22, 46, 56, 44) + ball(50, 75, 11.5) + arrow(50, 12, 50, 55, { size: 9 }),
     { tags: ['dentro'] }),
   e('dentro', 'dentro', 'prep',
-    jar(24, 22, 52, 70) + ball(50, 66, 13),
+    openBox(20, 36, 60, 52) + ball(50, 66, 14),
     { tags: ['in'] }),
   e('fuori', 'fuori', 'prep',
-    jar(8, 42, 36, 50) + ball(80, 81, 11) + curvedArrow(26, 34, 76, 62, { bend: 0.45, size: 9 }),
+    openBox(12, 50, 34, 38) + ball(82, 77, 11) + curvedArrow(29, 44, 80, 58, { bend: 0.58, size: 8.5 }),
     { tags: ['esterno', 'uscire'] }),
   e('con', 'con', 'prep', conSvg, { tags: ['insieme', 'compagnia'] }),
   e('su', 'su', 'prep', table(56) + ball(50, 46, 10), { tags: ['sopra'] }),
@@ -420,9 +481,10 @@ const entries = [
   e('sotto', 'sotto', 'prep', table(36) + ball(50, 80, 10), { tags: ['giù', 'in basso'] }),
   e('per', 'per', 'prep',
     (() => {
-      const g = rect(10, 50, 30, 28, 3, W) + rect(7, 42, 36, 10, 3, W) + line(25, 42, 25, 78) +
-        path(['M', [25, 42], 'C', [16, 30], [12, 40], [25, 42], 'C', [38, 40], [34, 30], [25, 42]]);
-      return g + arrow(46, 62, 60, 62, { size: 7 }) + person({ x: 76, scale: 0.84, child: true, facing: 'left', expr: 'very-happy', hair: 'pigtails', arms: 'up' });
+      const g = rect(8, 52, 24, 26, 3, W) + rect(6, 45, 28, 9, 3, W) + line(20, 45, 20, 78) +
+        path(['M', [20, 45], 'C', [13, 35], [9, 43], [20, 45], 'C', [31, 43], [27, 35], [20, 45]]);
+      return g + arrow(39, 64, 53, 64, { size: 6.5 }) +
+        person({ x: 76, scale: 0.82, child: true, facing: 'left', expr: 'very-happy', hair: 'pigtails', arms: 'up' });
     })(),
     { tags: ['regalo', 'a te'] }),
   e('vicino', 'vicino', 'prep',
@@ -442,16 +504,17 @@ const entries = [
     ball(22, 24, 11) + rect(67, 13, 22, 22, 3) + path(['M', [50, 88], 'L', [50, 64]]) + arrow(50, 64, 28, 44, { size: 8 }) + arrow(50, 64, 72, 44, { size: 8 }),
     { synonyms: ['oppure'], tags: ['scegliere'] }),
   e('ma', 'ma', 'conj',
-    // the way ahead is blocked by a wall, so the path turns: "but…"
-    path(['M', [8, 72], 'L', [44, 72], 'Q', [58, 72], [58, 56], 'L', [58, 22]]) + polyline([[49, 31], [58, 20], [67, 31]]) + rect(72, 14, 12, 78, 2, K),
+    // contrast ("yes, BUT no / on the other hand"): checkmark turning over into a cross
+    `<g ${sw(5)}>` + check(24, 63, 28) + cross(76, 63, 24) + '</g>' +
+    `<g ${sw(4.5)}>` + curvedArrow(26, 38, 74, 38, { bend: 0.55, size: 9 }) + '</g>',
     { tags: ['però'] }),
   e('se', 'se', 'conj',
-    path(['M', [30, 22], 'L', [54, 50], 'L', [30, 78], 'L', [6, 50], 'Z'], W) + questionMark(30, 50, 30, { bold: false }) + arrow(58, 50, 90, 50, { size: 9 }),
+    // condition ("what if? → then!"): friendly cloud with "?" leading to a star
+    softCloud(26, 50, 42, 41) + questionMark(26, 50, 22, { bold: true }) +
+    arrow(52, 50, 68, 50, { size: 7 }) + star(82, 50, 12.5, { filled: true }),
     { tags: ['condizione', 'forse'] }),
 
   // ── articles (text-only by default) ──
-  e('il', 'il', 'art', circle(50, 50, 12, K), { synonyms: ['lo', 'la', 'i', 'gli', 'le', "l'"], noSymbol: true }),
-  e('un', 'un', 'art', circle(50, 50, 12), { synonyms: ['una', "un'"], noSymbol: true }),
 
   // ── numbers ──
   ...['uno', 'due', 'tre', 'quattro', 'cinque', 'sei', 'sette', 'otto', 'nove', 'dieci'].map((w, i) =>

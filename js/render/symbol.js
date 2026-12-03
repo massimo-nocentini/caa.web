@@ -50,6 +50,25 @@ export function wantsTense(entry, features = {}) {
   return features.tense === 'past' || features.tense === 'fut' ? features.tense : null;
 }
 
+/**
+ * Drawing variant for these features. Entries may carry
+ *   variants: [{ when: {gender:'f'}, svg }, { when: {gender:'f', number:'pl'}, svg, plural: 'drawn' }]
+ * The most specific variant whose `when` matches every key wins; null = base svg.
+ * `plural: 'drawn'` means the variant already shows several things (no doubling).
+ */
+export function pickVariant(entry, features = {}) {
+  const vs = entry && entry.variants;
+  if (!Array.isArray(vs)) return null;
+  let best = null, score = -1;
+  for (const v of vs) {
+    if (!v || typeof v.svg !== 'string') continue;
+    const when = v.when || {};
+    const keys = Object.keys(when);
+    if (keys.every(k => features[k] === when[k]) && keys.length > score) { best = v; score = keys.length; }
+  }
+  return best;
+}
+
 /** Negation bar: any negated token, except words that ARE the negation (pos 'neg'). */
 export function wantsNegation(entry, features = {}) {
   return !!features.negated && !(entry && entry.pos === 'neg');
@@ -113,9 +132,10 @@ export function renderSymbol(entry, features = {}, opts = {}) {
   const { size = 100, posColor = false, markers = true } = opts;
   const title = opts.title === undefined ? (entry && entry.lemma) || '' : opts.title;
   const f = features || {};
-  const inner = (entry && entry.svg) || '';
+  const variant = pickVariant(entry, f);
+  const inner = (variant ? variant.svg : entry && entry.svg) || '';
   const classes = [];
-  const plural = markers && wantsPlural(entry, f);
+  const plural = markers && wantsPlural(entry, f) && !(variant && variant.plural === 'drawn');
   const tense = markers ? wantsTense(entry, f) : null;
   const neg = markers && wantsNegation(entry, f);
 
