@@ -46,7 +46,7 @@ async function type(win, input, text) {
 test('mounts the sample notebook: top bar, pages, sentences with symbol strips', async t => {
   const { doc, store } = await mount(t);
   assert.equal(doc.querySelector('.nb-title').value, "Il mio quaderno dell'ospedale");
-  assert.equal(doc.querySelectorAll('.page-item').length, 4);
+  assert.equal(doc.querySelectorAll('.page-item').length, 6);
   assert.equal(doc.querySelector('.page-item.is-current .page-name').textContent, 'Come mi sento');
   assert.equal(doc.querySelectorAll('.sentence').length, store.current.pages[0].sentences.length);
   assert.ok(doc.querySelectorAll('.sentence .cell').length > 10, 'cells rendered (placeholders for unknown words)');
@@ -209,8 +209,14 @@ test('picker: tabs, insert at caret, replace mode from the popover, search', asy
 test('pages: add, select, delete with confirmation', async t => {
   const { win, doc, store } = await mount(t);
   doc.querySelector('[data-ref="addPageBtn"]').click();
-  assert.equal(store.current.pages.length, 5);
-  assert.equal(doc.querySelector('.page-item.is-current .page-name').textContent, 'Pagina 5');
+  await wait(10);
+  const add = doc.querySelector('dialog.dlg');
+  assert.ok(add, 'new page dialog: asks the type');
+  assert.equal(add.querySelector('input[type="radio"]:checked').value, 'sentences', '"Frasi" is the default');
+  add.querySelector('form').dispatchEvent(new win.Event('submit', { cancelable: true }));
+  await wait(10);
+  assert.equal(store.current.pages.length, 7);
+  assert.equal(doc.querySelector('.page-item.is-current .page-name').textContent, 'Pagina 7');
   assert.equal(doc.querySelectorAll('.sentence').length, 1);
   doc.querySelector('.page-item.is-current [data-pact="delete"]').click();
   await wait(10);
@@ -218,8 +224,8 @@ test('pages: add, select, delete with confirmation', async t => {
   assert.ok(dlg, 'confirm dialog');
   dlg.querySelector('form').dispatchEvent(new win.Event('submit', { cancelable: true }));
   await wait(10);
-  assert.equal(store.current.pages.length, 4);
-  assert.equal(doc.querySelectorAll('.page-item').length, 4);
+  assert.equal(store.current.pages.length, 6);
+  assert.equal(doc.querySelectorAll('.page-item').length, 6);
 });
 
 test('settings dialog applies changes live', async t => {
@@ -257,7 +263,7 @@ test('child mode: big view, tap reads aloud, Escape exits', async t => {
   sentences[0].click();
   assert.equal(speech.spoken.length, 1);
   kid.querySelector('[data-go="1"]').click();
-  assert.equal(kid.querySelector('.kid-pageno').textContent, '2 / 4');
+  assert.equal(kid.querySelector('.kid-pageno').textContent, '2 / 6');
   key(win, kid, 'Escape');
   assert.equal(doc.querySelector('.kid'), null);
   assert.equal(doc.querySelector('.page-item.is-current .page-name').textContent, 'In ospedale', 'returns on the page seen');
@@ -271,7 +277,7 @@ test('print builds one A4 section per page with title and child name', async t =
   await app.runCommand('print');
   assert.equal(printed, 1);
   const sections = doc.querySelectorAll('.print-root .print-page');
-  assert.equal(sections.length, 4);
+  assert.equal(sections.length, 6, 'four sentence pages, the board and the pain scale');
   assert.equal(sections[0].querySelector('.print-child').textContent, 'Sofia');
   assert.equal(sections[1].querySelector('.print-title').textContent, 'In ospedale');
   assert.equal(doc.querySelectorAll('.print-root input, .print-root button').length, 0, 'no UI chrome');
@@ -405,9 +411,10 @@ test('print skips empty pages and does not print an empty notebook', async t => 
   for (const s of store.current.pages[1].sentences) s.text = '';
   await app.runCommand('print');
   const sections = doc.querySelectorAll('.print-root .print-page');
-  assert.equal(sections.length, 3);
-  assert.equal(sections[1].querySelector('.print-no').textContent, '3 / 4', 'keeps the page number');
+  assert.equal(sections.length, 5);
+  assert.equal(sections[1].querySelector('.print-no').textContent, '3 / 6', 'keeps the page number');
   for (const p of store.current.pages) for (const s of p.sentences) s.text = ' ';
+  store.current.pages = store.current.pages.filter(p => !p.type);
   await app.runCommand('print');
   assert.equal(printed, 1, 'nothing to print: no print dialog');
   assert.ok([...doc.querySelectorAll('.toast-msg')].some(m => /niente da stampare/.test(m.textContent)));

@@ -53,7 +53,7 @@ test('boot: first visit creates and saves the sample notebook with real symbols'
   await until(() => app());
   assert.equal(doc.querySelector('.boot'), null, 'boot splash replaced');
   assert.equal(doc.querySelector('.nb-title').value, "Il mio quaderno dell'ospedale");
-  assert.equal(doc.querySelectorAll('.page-item').length, 4);
+  assert.equal(doc.querySelectorAll('.page-item').length, 6);
   const li = firstLi();
   // real symbols: "male alla pancia" is one multiword symbol (mal di pancia), not a placeholder
   assert.ok(cellByWord(li, 'male alla pancia.').querySelector('svg.sym:not(.is-unknown)'));
@@ -137,6 +137,20 @@ test('export produces a quaderno-caa JSON file; importing it adds a notebook', a
   await until(() => app().store.list().length === before + 1);
   assert.equal(doc.querySelector('.nb-title').value, "Il mio quaderno dell'ospedale");
   assert.equal(firstLi().querySelector('.sentence-input').value, 'I bambini non hanno mangiato.');
+});
+
+test('board and pain pages of the sample notebook use real symbols and faces', async () => {
+  const open = title => [...doc.querySelectorAll('.page-item')].find(li => li.querySelector('.page-name').textContent === title).querySelector('.page-open').click();
+  open('Ho bisogno di…');
+  const cells = doc.querySelectorAll('.page-body button.board-item');
+  assert.equal(cells.length, 12);
+  assert.equal(doc.querySelectorAll('.page-body .board-item.is-unknown').length, 0, 'every template word has its symbol');
+  const nurse = [...cells].find(c => c.querySelector('.board-label').textContent === 'infermiera');
+  assert.match(nurse.getAttribute('aria-label'), /Ho bisogno dell'infermiera/);
+  open('Il mio dolore');
+  assert.equal(doc.querySelectorAll('.page-body .pain-btn .pain-face svg').length, 6);
+  open('Come mi sento');
+  assert.deepEqual(errors, [], 'no console errors');
 });
 
 test('child mode: enters with big symbols, tapping reads aloud, Escape exits', async () => {

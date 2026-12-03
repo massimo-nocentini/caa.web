@@ -4,6 +4,7 @@ import { icon } from './icons.js';
 import { POS_COLORS } from '../render/symbol.js';
 import { formatBytes } from './idb.js';
 import { roleLegend } from './roles-view.js';
+import { BOARD_TEMPLATES } from './templates.js';
 
 let seq = 0;
 
@@ -78,6 +79,55 @@ export function promptDialog(ctx, { title, fields, okLabel = 'OK' }) {
     buttons: [{ label: 'Annulla', value: 'cancel' }, { label: okLabel, value: 'ok', primary: true }],
     collect: v => (v === 'ok' ? Object.fromEntries(Object.entries(inputs).map(([k, el]) => [k, el.value.trim()])) : null),
   });
+}
+
+const PAGE_KINDS = [
+  ['sentences', 'lines', 'Frasi', 'Scrivi delle frasi: sopra ogni parola compare il suo simbolo.'],
+  ['board', 'board', 'Tabella', 'Una griglia di simboli grandi da toccare: ogni simbolo dice una frase («Ho bisogno di… acqua»).'],
+  ['pain', 'pain', 'Scala del dolore', 'Da 0 a 10 con le faccine, e un diario per segnare quanto fa male.'],
+];
+
+/** "Nuova pagina": type (Frasi / Tabella / Scala del dolore) and, for a board, a template. Resolves {type, template} or null. */
+export function newPageDialog(ctx) {
+  const { h } = ctx;
+  const name = `ptype-${++seq}`, tname = `ptpl-${++seq}`;
+  const byId = ctx.byId || new Map();
+  const card = (group, value, ic, title, text, checked) => {
+    const fid = `${group}-${value}`;
+    return h('div', { class: 'type-opt' },
+      h('input', { type: 'radio', id: fid, name: group, value, checked }),
+      h('label', { for: fid },
+        ic ? h('span', { class: 'type-ic', html: icon(ic) }) : null,
+        h('span', { class: 'type-text' }, h('strong', { text: title }), h('span', { class: 'hint', text }))));
+  };
+  const preview = t => {
+    if (!t.items.length) return 'Senza simboli: li scegli tu.';
+    const words = t.items.filter(([id]) => !byId.size || byId.has(id)).map(([id, label]) => label || (byId.get(id) || {}).lemma || id);
+    return `${t.prefix ? `${t.prefix}… ` : ''}${words.slice(0, 6).join(', ')}${words.length > 6 ? '…' : ''}`;
+  };
+  const templates = h('fieldset', { class: 'field type-group tpl-group', hidden: true },
+    h('legend', { text: 'Modello della tabella' }),
+    BOARD_TEMPLATES.map((t, i) => card(tname, t.id, null, t.id === 'vuota' ? 'Vuota' : t.title, preview(t), i === 0)));
+  const body = [
+    h('fieldset', { class: 'field type-group' },
+      h('legend', { text: 'Che pagina vuoi aggiungere?' }),
+      PAGE_KINDS.map(([v, ic, title, text], i) => card(name, v, ic, title, text, i === 0))),
+    templates,
+  ];
+  const p = modal(ctx, {
+    title: 'Nuova pagina', cls: 'dlg-wide', body,
+    buttons: [{ label: 'Annulla', value: 'cancel' }, { label: 'Crea la pagina', value: 'ok', primary: true }],
+    collect: (v, dlg) => {
+      if (v !== 'ok') return null;
+      const type = (dlg.querySelector(`input[name="${name}"]:checked`) || {}).value || 'sentences';
+      const template = (dlg.querySelector(`input[name="${tname}"]:checked`) || {}).value || BOARD_TEMPLATES[0].id;
+      return type === 'board' ? { type, template } : { type };
+    },
+  });
+  ctx.lastDialog.addEventListener('change', e => {
+    if (e.target.name === name) templates.hidden = e.target.value !== 'board';
+  });
+  return p;
 }
 
 function formatDate(ts) {

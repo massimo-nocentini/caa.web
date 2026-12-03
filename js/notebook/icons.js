@@ -25,6 +25,9 @@ const P = {
   right: '<path d="M9 5l7 7-7 7"/>',
   undo: '<path d="M9 7L4.5 11.5 9 16"/><path d="M5 11.5h9a5 5 0 0 1 0 10h-2"/>',
   check: '<path d="M5 12.5l4.5 4.5L19 7.5"/>',
+  lines: '<path d="M5 7h14M5 12h14M5 17h9"/>',
+  board: '<rect x="3.5" y="5" width="5" height="5" rx="1"/><rect x="9.5" y="5" width="5" height="5" rx="1"/><rect x="15.5" y="5" width="5" height="5" rx="1"/><rect x="3.5" y="14" width="5" height="5" rx="1"/><rect x="9.5" y="14" width="5" height="5" rx="1"/><rect x="15.5" y="14" width="5" height="5" rx="1"/>',
+  pain: '<circle cx="12" cy="9.5" r="6.5"/><circle cx="9.8" cy="8.5" r=".9" fill="currentColor"/><circle cx="14.2" cy="8.5" r=".9" fill="currentColor"/><path d="M9.3 12.6q2.7-2 5.4 0M4 21h16M4 19.5v3M12 19.5v3M20 19.5v3"/>',
   roles: '<path d="M4 6.5h6M14 6.5h6M4 11h4M11 11h9"/><path d="M4 15v2.5h6V15M14 15v2.5h6V15"/>',
 };
 

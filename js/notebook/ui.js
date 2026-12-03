@@ -1,6 +1,6 @@
 // Notebook editor UI: top bar, pages list, the page sheet with its sentences,
 // live symbol strips, speech, menu commands. Sub-features live in sibling
-// modules (popover, picker, dialogs, kid mode, print).
+// modules (popover, picker, dialogs, kid mode, print, board and pain pages, dictionary).
 import { makeH, debounce, downloadText, readFileText, setCaret } from './dom.js';
 import { icon } from './icons.js';
 import { buildCells, insertWord } from './cells.js';
@@ -12,9 +12,17 @@ import { createPopover } from './popover.js';
 import { createPicker } from './picker.js';
 import { createKidMode } from './kidmode.js';
 import { buildPrintView, clearPrintView } from './print.js';
-import { confirmDialog, promptDialog, openNotebookDialog, settingsDialog } from './dialogs.js';
+import { confirmDialog, promptDialog, openNotebookDialog, settingsDialog, newPageDialog } from './dialogs.js';
+import { pageType } from './store.js';
+import { createBoardView } from './board.js';
+import { createPainView } from './pain-page.js';
+import { createDictionary } from './dictionary.js';
+import { BOARD_TEMPLATES } from './templates.js';
 
 export const TYPE_DEBOUNCE = 50;
+
+/** Page type → [icon, Italian name] (page list, dialogs). */
+const TYPE_INFO = { sentences: ['lines', 'frasi'], board: ['board', 'tabella'], pain: ['pain', 'scala del dolore'] };
 
 const MENU = [
   ['new', 'newdoc', 'Nuovo quaderno'],
@@ -24,6 +32,7 @@ const MENU = [
   ['export', 'download', 'Esporta'],
   ['import', 'upload', 'Importa…'],
   ['print', 'print', 'Stampa'],
+  ['dictionary', 'book', 'Dizionario dei simboli'],
   ['settings', 'gear', 'Impostazioni'],
 ];
 
@@ -68,6 +77,7 @@ function shellMarkup() {
         </div>
         <ol class="sentences" data-ref="sentences" aria-label="Frasi"></ol>
         <button class="btn btn-add add-sentence" type="button" data-ref="addSentenceBtn">${icon('plus')}<span>Aggiungi una frase</span></button>
+        <div class="page-body" data-ref="pageBody" hidden></div>
       </article>
     </main>
     <aside class="picker" id="picker" data-ref="picker" aria-label="Simboli" hidden></aside>
@@ -194,7 +204,9 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
       return h('li', { class: `page-item${current ? ' is-current' : ''}`, dataset: { pid: p.id } },
         h('button', { type: 'button', class: 'page-open', 'aria-current': current ? 'page' : null, dataset: { pact: 'open' } },
           h('span', { class: 'page-num', text: String(i + 1) }),
-          h('span', { class: 'page-name', text: p.title })),
+          h('span', { class: `page-type type-${pageType(p)}`, html: icon(TYPE_INFO[pageType(p)][0]) }),
+          h('span', { class: 'page-name', text: p.title }),
+          h('span', { class: 'visually-hidden', text: ` (${TYPE_INFO[pageType(p)][1]})` })),
         h('div', { class: 'page-tools' },
           toolBtn('rename', 'pencil', `Rinomina la pagina «${p.title}»`, 'pact'),
           toolBtn('up', 'up', `Sposta la pagina «${p.title}» più in alto`, 'pact', i === 0),
@@ -253,6 +265,7 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
 
   function renderSentences() {
     const p = page();
+    if (pageType(p) !== 'sentences') return;
     if (!p.sentences.length) store.addSentence(p.id, 0, '');
     const total = p.sentences.length;
     els.sentences.replaceChildren(...p.sentences.map((s, i) => sentenceEl(s, i, total)));
@@ -262,10 +275,21 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
 
   function renderSheet() {
     const p = page();
+    const type = pageType(p);
     state.pageId = p.id;
     if (doc.activeElement !== els.pageTitle) els.pageTitle.value = p.title;
     els.sheet.setAttribute('aria-label', `Pagina: ${p.title}`);
-    renderSentences();
+    els.sheet.dataset.type = type;
+    const isText = type === 'sentences';
+    els.sentences.hidden = !isText;
+    els.addSentenceBtn.hidden = !isText;
+    els.readPageBtn.hidden = !isText;
+    els.pageBody.hidden = isText;
+    if (isText) { els.pageBody.replaceChildren(); renderSentences(); return; }
+    els.sentences.replaceChildren();
+    state.cells.clear();
+    if (type === 'board') ctx.board.render(els.pageBody, p);
+    else ctx.pain.render(els.pageBody, p);
   }
 
   function renderAll() {
@@ -534,6 +558,14 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
     announce(`Aggiunto: ${lemma}`);
   }
 
+  /** Picker choice in insert mode: into the board on a board page, else into a sentence. */
+  function insertEntry(entry) {
+    const type = pageType(page());
+    if (type === 'board') return ctx.board.addEntry(entry);
+    if (type === 'pain') { toast('In questa pagina non si aggiungono simboli: apri una pagina di frasi o una tabella.'); return null; }
+    return insertLemma(entry.lemma);
+  }
+
   function afterSentenceChange(sid, { textChanged }) {
     if (textChanged) {
       const input = inputFor(sid);
@@ -557,7 +589,7 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
     renderPages();
     renderSheet();
     setPagesOpen(false);
-    if (focus) { const first = page().sentences[0]; if (first) focusSentence(first.id); }
+    if (focus && pageType(page()) === 'sentences') { const first = page().sentences[0]; if (first) focusSentence(first.id); }
   }
 
   async function onPageClick(e) {
@@ -584,10 +616,12 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
       const target = b && !b.disabled ? b : fallback;
       if (target) target.focus();
     } else if (act === 'delete') {
-      const n = p.sentences.filter(s => s.text.trim()).length;
+      const type = pageType(p);
+      const n = type === 'board' ? p.board.items.length : type === 'pain' ? p.pain.log.length : p.sentences.filter(s => s.text.trim()).length;
+      const what = !n ? '' : type === 'board' ? ` e i suoi ${n} simboli` : type === 'pain' ? ` e il suo diario (${n} segnalazioni)` : ` e le sue ${n} frasi`;
       const ok = await confirmDialog(ctx, {
         title: 'Eliminare la pagina?',
-        message: `La pagina «${p.title}»${n ? ` e le sue ${n} frasi` : ''} verrà eliminata.`,
+        message: `La pagina «${p.title}»${what} verrà eliminata.`,
         confirmLabel: 'Elimina', danger: true,
       });
       if (!ok) return;
@@ -622,13 +656,21 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
     els.sheet.setAttribute('aria-label', `Pagina: ${p.title}`);
   }
 
-  function addPage() {
+  async function addPage() {
     flushPending();
-    const p = store.addPage(`Pagina ${store.current.pages.length + 1}`);
+    const r = await newPageDialog(ctx);
+    if (!r) return null;
+    const tpl = r.type === 'board' ? BOARD_TEMPLATES.find(t => t.id === r.template) : null;
+    const title = r.type === 'board' ? (tpl && tpl.id !== 'vuota' ? tpl.title : 'Tabella')
+      : r.type === 'pain' ? 'Il mio dolore' : `Pagina ${store.current.pages.length + 1}`;
+    // Template symbols missing from this registry are skipped (unless no symbol loaded at all).
+    const p = store.addPage(title, undefined, { type: r.type, template: r.template, byId: ctx.byId.size ? ctx.byId : null });
     selectPage(p.id);
+    if (r.type === 'board' && !p.board.items.length) ctx.board.setEditing(true);
     els.pageTitle.focus();
     els.pageTitle.select();
-    announce('Nuova pagina creata');
+    announce(r.type === 'board' ? 'Nuova tabella creata' : r.type === 'pain' ? 'Nuova scala del dolore creata' : 'Nuova pagina creata');
+    return p;
   }
 
   // ------------------------------------------------------------ menu
@@ -719,6 +761,13 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
         case 'print':
           printNotebook();
           break;
+        case 'dictionary':
+          if (ctx.popover) ctx.popover.close(false);
+          if (ctx.picker) ctx.picker.close(false);
+          setReading(false);
+          if (speech) speech.stop();
+          ctx.dictionary.open();
+          break;
         case 'settings':
           await settingsDialog(ctx, { onChange: patch => { store.updateSettings(patch); applySettings(); if ('showFunctionWords' in patch || 'articleSymbols' in patch || 'logicalAnalysis' in patch) renderSentences(); } });
           break;
@@ -745,6 +794,7 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
   }
 
   function printNotebook() {
+    root.classList.remove('printing-dict');
     if (!buildPrintView(ctx).childElementCount) {
       toast('Non c’è ancora niente da stampare.');
       return;
@@ -853,12 +903,17 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
     ctx.kid.enter();
   });
 
-  win.addEventListener('beforeprint', () => { if (!els.printRoot.childElementCount) buildPrintView(ctx); });
-  win.addEventListener('afterprint', () => clearPrintView(ctx));
+  // Ctrl+P while the dictionary is open prints the dictionary, otherwise the notebook.
+  win.addEventListener('beforeprint', () => {
+    if (els.printRoot.childElementCount) return;
+    if (ctx.dictionary && ctx.dictionary.isOpen) ctx.dictionary.buildPrint();
+    else buildPrintView(ctx);
+  });
+  win.addEventListener('afterprint', () => { clearPrintView(ctx); root.classList.remove('printing-dict'); });
 
   Object.assign(ctx, {
     toast, announce, cellsFor, cellsForSentence, stripChildren, cellEl, liFor, flushPending, renderStrip,
-    afterSentenceChange, insertLemma, selectPage, speakSentenceText,
+    afterSentenceChange, insertLemma, insertEntry, addPage, selectPage, speakSentenceText,
     speakText: text => speakSentenceText(text),
     renderAll, runCommand,
   });
@@ -866,6 +921,11 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
   ctx.popover = createPopover(ctx);
   ctx.picker = createPicker(ctx);
   ctx.kid = createKidMode(ctx);
+  ctx.board = createBoardView(ctx);
+  ctx.board.attach(els.pageBody);
+  ctx.pain = createPainView(ctx);
+  ctx.pain.attach(els.pageBody);
+  ctx.dictionary = createDictionary(ctx);
 
   renderAll();
   return ctx;

@@ -1,8 +1,15 @@
 // "Modalità bambino": full-screen view with huge symbols and only the sentences.
 // Tapping a sentence reads it aloud; leaving requires a 2-second long press so
 // a child cannot exit by accident (Escape also exits, for adults with a keyboard).
+// Board pages show their grid with huge cells (a tap reads the phrase); pain pages
+// show the 0–10 scale (a tap reads "Il mio dolore è…"). Nothing can be edited and
+// the pain diary is NOT written from here: repeated taps by a child would fill it
+// with noise; an adult logs the value from the editor.
 import { stripElements } from './strip.js';
 import { icon } from './icons.js';
+import { pageType } from './store.js';
+import { boardGridElement, speakBoardItem, onGridKey } from './board.js';
+import { painScaleElement, painPhrase } from './pain-page.js';
 
 export const EXIT_HOLD_MS = 2000;
 
@@ -16,7 +23,16 @@ export function createKidMode(ctx) {
     const nb = ctx.store.current;
     const page = nb.pages[pageIdx] || nb.pages[0];
     const list = sentencesOf(page);
-    const body = list.length
+    const type = pageType(page);
+    const body = type === 'board'
+      ? (page.board.items.length
+        ? boardGridElement(h, page.board, { byId: ctx.byId, lexicon: ctx.lexicon, cls: 'kid-board' })
+        : h('p', { class: 'kid-empty', text: 'Questa tabella è vuota.' }))
+      : type === 'pain'
+        ? h('div', { class: 'kid-pain' },
+          h('p', { class: 'kid-pain-ask', text: 'Quanto ti fa male?' }),
+          painScaleElement(h, { cls: 'kid-pain-scale' }))
+        : list.length
       ? h('ol', { class: 'kid-list' }, list.map(s => {
         const cells = ctx.cellsForSentence(s);
         return h('li', {},
@@ -68,9 +84,29 @@ export function createKidMode(ctx) {
     if (el) el.classList.remove('holding');
   }
 
+  function speakBoard(btn) {
+    const page = ctx.store.current.pages[pageIdx];
+    const it = page && page.board && page.board.items.find(x => x.id === btn.dataset.iid);
+    if (it) speakBoardItem(ctx, page.board, it, btn);
+  }
+
+  function speakPain(btn) {
+    const v = Number(btn.dataset.value);
+    for (const b of el.querySelectorAll('.pain-btn')) {
+      const on = b === btn;
+      b.classList.toggle('is-selected', on);
+      b.setAttribute('aria-pressed', on ? 'true' : 'false');
+    }
+    ctx.speakSentenceText(painPhrase(v));
+  }
+
   function onClick(e) {
     const s = e.target.closest('.kid-sentence');
     if (s) return speakSentence(s);
+    const cell = e.target.closest('.board-item');
+    if (cell) return speakBoard(cell);
+    const pain = e.target.closest('.pain-btn');
+    if (pain) return speakPain(pain);
     const go = e.target.closest('[data-go]');
     if (go) {
       const n = ctx.store.current.pages.length;
@@ -88,6 +124,7 @@ export function createKidMode(ctx) {
   const onLeave = e => { if (e.target && e.target.classList && e.target.classList.contains('kid-exit')) cancelHold(); };
   const onKeyDown = e => {
     if (e.key === 'Escape') { e.preventDefault(); exit(); return; }
+    onGridKey(e, ctx.win);
     if ((e.key === 'Enter' || e.key === ' ') && e.target.closest && e.target.closest('.kid-exit')) {
       e.preventDefault();
       if (!e.repeat) startHold();
@@ -111,7 +148,7 @@ export function createKidMode(ctx) {
     ctx.root.classList.add('kid-on');
     render();
     try { if (el.requestFullscreen) el.requestFullscreen().catch(() => {}); } catch { /* not allowed */ }
-    const first = el.querySelector('.kid-sentence') || el.querySelector('button');
+    const first = el.querySelector('.kid-sentence, .board-item, .pain-btn') || el.querySelector('button');
     if (first) first.focus();
   }
 

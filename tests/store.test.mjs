@@ -22,8 +22,12 @@ test('first visit creates the sample notebook with the hospital pages', () => {
   const { store, storage } = make();
   const nb = store.init();
   assert.equal(nb.title, "Il mio quaderno dell'ospedale");
-  assert.deepEqual(nb.pages.map(p => p.title), ['Come mi sento', 'In ospedale', 'Cosa voglio fare', 'Domande per il dottore']);
-  for (const p of nb.pages) assert.ok(p.sentences.length >= 6, p.title);
+  assert.deepEqual(nb.pages.map(p => p.title), ['Come mi sento', 'In ospedale', 'Cosa voglio fare', 'Domande per il dottore', 'Ho bisogno di…', 'Il mio dolore']);
+  assert.deepEqual(nb.pages.map(p => p.type || 'sentences'), ['sentences', 'sentences', 'sentences', 'sentences', 'board', 'pain']);
+  for (const p of nb.pages.slice(0, 4)) assert.ok(p.sentences.length >= 6, p.title);
+  assert.equal(nb.pages[4].board.prefix, 'Ho bisogno di');
+  assert.equal(nb.pages[4].board.items.length, 12);
+  assert.deepEqual(nb.pages[5].pain, { log: [] });
   const all = nb.pages.flatMap(p => p.sentences.map(s => s.text));
   for (const s of ['Oggi ho male alla pancia.', 'Non voglio fare la puntura.', 'Domani torno a casa.', 'I dottori mi aiutano.',
     'Ieri ho giocato con la mia amica.', "Posso bere l'acqua?", 'Ho paura.', 'Voglio la mamma.']) assert.ok(all.includes(s), s);

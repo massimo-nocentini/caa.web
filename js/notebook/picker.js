@@ -1,6 +1,7 @@
 // Symbol picker drawer: category tabs, search (lexicon.search) and a big grid.
-// Insert mode adds the lemma to the focused sentence; replace mode assigns the
-// chosen symbol to one word (override entryId).
+// Insert mode adds the lemma to the focused sentence (or the symbol to a board
+// page, see ui.insertEntry); replace mode assigns the chosen symbol to one word
+// (override entryId).
 import { renderSymbol } from '../render/symbol.js';
 import { icon } from './icons.js';
 import { debounce } from './dom.js';
@@ -132,7 +133,8 @@ export function createPicker(ctx) {
       if (el) el.focus();
       return;
     }
-    ctx.insertLemma(entry.lemma);
+    if (ctx.insertEntry) ctx.insertEntry(entry);
+    else ctx.insertLemma(entry.lemma);
   }
 
   function setMode(m) {

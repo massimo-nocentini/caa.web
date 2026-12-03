@@ -31,6 +31,10 @@ const CORE = [
   'js/notebook/dom.js',
   'js/notebook/icons.js',
   'js/notebook/fallback-lexicon.js',
+  'js/notebook/templates.js',
+  'js/notebook/board.js',
+  'js/notebook/pain-page.js',
+  'js/notebook/dictionary.js',
   'js/render/symbol.js',
   'js/grammar/it.js',
   'js/grammar/roles.js',
@@ -50,6 +54,7 @@ const CORE = [
   'js/symbols/adverbs.js',
   'js/symbols/objects.js',
   'js/symbols/verbs_more.js',
+  'js/symbols/pain.js',
 ];
 
 self.addEventListener('install', event => {

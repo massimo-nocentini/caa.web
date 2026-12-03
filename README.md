@@ -25,12 +25,30 @@ ARASAAC, PCS o altri insiemi di simboli).
   il **tempo** del verbo (passato / presente / futuro), aggiungere la **negazione**, oppure lasciare
   la parola **solo testo**. La frase viene riscritta in italiano corretto:
   *mangio → ho mangiato → mangerò*, *la palla → le palle*, *voglio → non voglio*.
+- **Tre tipi di pagina.** *Nuova pagina* chiede che cosa aggiungere:
+  - **Frasi**: la pagina di sempre, con le frasi e i simboli sopra le parole.
+  - **Tabella**: una griglia di simboli grandi; toccandone uno si sente una frase intera
+    («Ho bisogno dell'acqua», «Mi fa male la testa»). Ci sono dei modelli pronti — *Ho bisogno di…*,
+    *Come mi sento*, *Dove mi fa male?*, *Voglio giocare con…* — oppure una tabella vuota.
+    Con **Modifica tabella** si aggiungono simboli dal cassetto, si tolgono, si spostano, si cambia
+    la parola o la frase da leggere, l'inizio della frase e il numero di colonne (da 3 a 6).
+    In stampa diventa un foglio A4 di caselle, comodo da plastificare.
+  - **Scala del dolore**: i numeri da 0 a 10 con le faccine; toccando un numero si sente
+    «Il mio dolore è 6: ancora di più» e con **Segna nel diario** l'adulto annota ora, valore e una
+    nota. Il diario mostra le segnalazioni (la più recente in alto) e un piccolo grafico delle
+    ultime 24 ore. *È uno strumento per comunicare, non sostituisce la valutazione del personale
+    sanitario.* In modalità bambino la scala si tocca e si ascolta, ma non scrive nel diario.
+- **Dizionario dei simboli** (dal *Menu*): tutti i simboli divisi per categoria, con la forma
+  femminile accanto quando c'è (bambino / bambina), la ricerca, il filtro per categoria e tre
+  dimensioni. Si apre con una **Legenda** disegnata con i simboli veri: plurale, passato e futuro,
+  negazione, articoli, colori dei tipi di parola e analisi logica. *Stampa il dizionario* stampa
+  solo quello che si sta guardando.
 - **Simboli**: un cassetto con le categorie (persone, verbi, corpo, ospedale, cibo…) e la ricerca;
   toccando un simbolo la parola si aggiunge dove si trova il cursore.
 - **Lettura ad alta voce** (voce italiana del dispositivo) con la parola evidenziata mentre viene letta;
   anche "Leggi pagina".
-- **Modalità bambino**: schermo intero, simboli grandissimi, solo le frasi. Toccando una frase
-  viene letta. Per uscire bisogna **tenere premuto 2 secondi** il pulsante in alto (così non si esce per sbaglio).
+- **Modalità bambino**: schermo intero, simboli grandissimi, solo le frasi (o la tabella, o la scala
+  del dolore). Toccando una frase o un simbolo viene letto. Per uscire bisogna **tenere premuto 2 secondi** il pulsante in alto (così non si esce per sbaglio).
 - **Stampa** in A4: ogni pagina su un foglio, con titolo e nome del bambino, simboli grandi e neri.
 - **Impostazioni**: dimensione dei simboli (S, M, L, XL), colori grammaticali sì/no,
   parole piccole (articoli, ausiliari) come testo o nascoste, **STAMPATELLO** (i bambini imparano
@@ -90,7 +108,9 @@ symbol; grammar is visible on the symbols (plural = two copies, past/future = ar
 negation = red bar, Fitzgerald-style part-of-speech colours). Tapping a symbol lets you pick an
 alternative, switch plural/tense/negation (the sentence is rewritten grammatically) or show text only.
 
-Features: multiple notebooks with pages, live symbol strips, symbol picker with search, read-aloud
+Features: multiple notebooks with three page types (sentences, communication *boards* with
+templates and an edit mode, and a 0–10 *pain scale* with faces and a time-stamped diary), a
+printable *symbol dictionary* with a visual-grammar legend, live symbol strips, symbol picker with search, read-aloud
 with word highlighting (Web Speech API, `it-IT`), full-screen *child mode* with a 2-second
 long-press exit, A4 printing, JSON export/import, offline support (service worker) and installable PWA.
 All data stays on the device (IndexedDB, mirrored to `localStorage`, with a `navigator.storage.persist()` request so the browser does not evict it); no external requests.

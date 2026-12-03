@@ -32,6 +32,11 @@ js/render/symbol.js         UI agent: renderSymbol() + grammar markers + POS col
 js/grammar/it.js            grammar agent: Italian morphology + tokenizer + lexicon
 js/grammar/roles.js         "analisi logica": grammatical roles of a tokenized sentence (pure)
 js/notebook/roles-view.js   role brackets under the strip (editor + print, never child mode)
+js/notebook/templates.js    board templates ("Ho bisogno di…", "Come mi sento"…), pure data
+js/notebook/board.js        "Tabella" page: grid view + edit mode, phrase grammar, shared cell builders
+js/notebook/pain-page.js    "Scala del dolore" page: 0–10 scale, diary, 24 h chart, print helpers
+js/notebook/dictionary.js   "Dizionario dei simboli": full-screen list + legend + print
+js/symbols/pain.js          pain faces (PAIN_FACES, painFace): not words, not in the registry
 js/symbols/base.js          shared (exists): wrapper attrs, escapeXml, POS list
 js/symbols/kit.js           kit agent: shared drawing helpers (people, faces, hands, arrows…)
 js/symbols/<category>.js    one symbol agent per category
@@ -196,13 +201,34 @@ question purple · prep/art/conj grey-white · neg red.
 
 ```js
 Notebook = { version: 1, id, title, child: '', created, updated, pages: Page[], settings }
-Page     = { id, title, sentences: Sentence[] }
+Page     = { id, title, type?, sentences: Sentence[], board?, pain? }
+// type: 'sentences' (default: pages without `type`, i.e. every notebook made before page types)
+//       'board' (Tabella) | 'pain' (Scala del dolore); typed pages keep `sentences: []`
+Board    = { prefix: string /* ≤120, e.g. "Ho bisogno di" */, cols: 3..6, items: BoardItem[] /* ≤96 */ }
+BoardItem = { id, entryId: string|null /* registry id, null = placeholder */, label /* ≤60 */, say? /* ≤200 */ }
+Pain     = { log: [{ t: epoch ms, value: 0..10, note? /* ≤200 */ }] }   // oldest first, ≤5000 (oldest dropped)
 Sentence = { id, text, overrides: { [tokenKey]: Override } }
 // tokenKey = `${normalizedWord}#${occurrenceIndex}` so overrides survive edits elsewhere in the sentence
 Override = { entryId?: string|null /* null = text only */, number?, tense?, negated?: boolean }
 settings = { symbolSize: 'S'|'M'|'L'|'XL', posColor: true, showFunctionWords: true, articleSymbols: true, logicalAnalysis: false, font: 'stampatello'|'normale', speechRate }
 ```
+Validation (`validateNotebook`, also used for every load and import) is strict for typed pages:
+ids regenerated unless `[A-Za-z0-9_-]{1,64}`, `entryId` kept only if `[a-z0-9_]{1,64}`, strings made
+one-line and cut to their limits, `cols` rounded and clamped, pain values rounded and clamped to
+0..10, entries with a non-numeric or implausible time dropped, unknown fields dropped, items with
+neither symbol nor label dropped, more than 96 board items → `NotebookError`. An unknown `type`
+(a future version) opens as a sentence page. `FORMAT_VERSION` stays 1: old exports import unchanged.
+
+Board phrase (`board.js boardPhrase`): `say` if set, else `prefix + label`; for nouns/persons whose
+label is a known form (lexicon lookup) the article is added where Italian needs it: after
+di/a/da/in/su as an articulated preposition ("Ho bisogno della mamma", "dell'acqua"), after
+male/con/per/voglio/piace… as a definite article ("Mi fa male la testa", plural "Mi fanno male i
+denti"). The lexicon also gives the features the symbol is drawn with ("infermiera" → feminine
+variant, "denti" → plural marker). Child mode reads boards and the pain scale but never writes the
+pain diary (an adult logs it in the editor).
+
 Storage key prefix `caa.v1.`; a list of notebooks plus the current one. Export = JSON file
 download (`quaderno-<title>.caa.json`), import = file input with validation. The first
 visit creates a **sample notebook** "Il mio quaderno dell'ospedale" with several pages of
-example sentences that exercise every grammar marker.
+example sentences that exercise every grammar marker, plus a board ("Ho bisogno di…") and a
+pain scale page ("Il mio dolore").

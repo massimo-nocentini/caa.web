@@ -2,6 +2,7 @@
 // browser, else localStorage; keys prefixed caa.v1.), JSON export/import
 // and the sample notebook. No DOM access: storage and timers are injected so the
 // module runs unchanged in Node tests.
+import { boardFromTemplate } from './templates.js';
 
 export const PREFIX = 'caa.v1.';
 export const FORMAT_VERSION = 1;
@@ -69,6 +70,29 @@ export function createPage(title = 'Nuova pagina', sentences = ['']) {
   return { id: uid('p'), title: String(title), sentences: sentences.map(t => createSentence(t)) };
 }
 
+/** Page types: 'sentences' (default; pages without `type`), 'board' (Tabella), 'pain' (Scala del dolore). */
+export const PAGE_TYPES = ['sentences', 'board', 'pain'];
+export const BOARD_COLS = { min: 3, max: 6, default: 4 };
+export const MAX_BOARD_ITEMS = 96;
+export const MAX_PAIN_LOG = 5000;
+export const LIMITS = Object.freeze({ prefix: 120, label: 60, say: 200, note: 200 });
+
+/** Type of a page ('sentences' when the field is missing: notebooks made before page types). */
+export function pageType(page) {
+  return page && (page.type === 'board' || page.type === 'pain') ? page.type : 'sentences';
+}
+
+/** Board page ("Tabella"). `template` = a BOARD_TEMPLATES id; `byId` drops symbols that do not exist. */
+export function createBoardPage(title = 'Tabella', { template = 'vuota', byId = null, board = null } = {}) {
+  const b = board ? cleanBoard(board) : boardFromTemplate(template, { byId, makeId: () => uid('i') });
+  return { id: uid('p'), title: String(title), type: 'board', sentences: [], board: b };
+}
+
+/** Pain scale page ("Scala del dolore") with an empty log. */
+export function createPainPage(title = 'Il mio dolore') {
+  return { id: uid('p'), title: String(title), type: 'pain', sentences: [], pain: { log: [] } };
+}
+
 export function createNotebook({ title = 'Nuovo quaderno', child = '', pages, settings, now = Date.now() } = {}) {
   return {
     version: FORMAT_VERSION,
@@ -124,7 +148,11 @@ export function sampleNotebook(now = Date.now()) {
     title: "Il mio quaderno dell'ospedale",
     child: '',
     now,
-    pages: SAMPLE_PAGES.map(([title, lines]) => createPage(title, lines)),
+    pages: [
+      ...SAMPLE_PAGES.map(([title, lines]) => createPage(title, lines)),
+      createBoardPage('Ho bisogno di…', { template: 'bisogno' }),
+      createPainPage('Il mio dolore'),
+    ],
   });
 }
 
@@ -162,6 +190,63 @@ function cleanSettings(s) {
 // (uid() output always matches) is regenerated, so a hostile file cannot break the UI.
 const ID_RE = /^[A-Za-z0-9_-]{1,64}$/;
 const safeId = v => (typeof v === 'string' && ID_RE.test(v) ? v : '');
+// Symbol ids follow the registry rule ([a-z0-9_]+); anything else means "no symbol".
+const ENTRY_ID_RE = /^[a-z0-9_]{1,64}$/;
+const oneLine = (v, max) => str(v, max * 2).replace(/[\u0000-\u001f\u007f\s]+/g, ' ').trim().slice(0, max);
+
+function clampInt(v, min, max, fallback) {
+  const n = Math.round(Number(v));
+  return Number.isFinite(n) ? Math.max(min, Math.min(max, n)) : fallback;
+}
+
+/** One board item: {id, entryId|null, label, say?}. Null when it has neither a symbol nor a label. */
+function cleanBoardItem(it, ids) {
+  if (!isObj(it)) return null;
+  const entryId = typeof it.entryId === 'string' && ENTRY_ID_RE.test(it.entryId) ? it.entryId : null;
+  const label = oneLine(it.label, LIMITS.label);
+  if (!entryId && !label) return null;
+  let id = safeId(it.id) || uid('i');
+  if (ids.has(id)) id = uid('i');
+  ids.add(id);
+  const out = { id, entryId, label: label || entryId };
+  const say = oneLine(it.say, LIMITS.say);
+  if (say) out.say = say;
+  return out;
+}
+
+/** Board of a "Tabella" page: {prefix, cols 3..6, items}. Throws on absurd item counts. */
+export function cleanBoard(b, where = '') {
+  const src = isObj(b) ? b : {};
+  const list = Array.isArray(src.items) ? src.items : [];
+  if (list.length > MAX_BOARD_ITEMS)
+    throw new NotebookError(`La tabella${where} ha troppi simboli (massimo ${MAX_BOARD_ITEMS}).`);
+  const ids = new Set();
+  return {
+    prefix: oneLine(src.prefix, LIMITS.prefix),
+    cols: clampInt(src.cols, BOARD_COLS.min, BOARD_COLS.max, BOARD_COLS.default),
+    items: list.map(it => cleanBoardItem(it, ids)).filter(Boolean),
+  };
+}
+
+/** One pain log entry {t, value 0..10, note?}; null when the time is not a valid date. */
+function cleanPainEntry(e) {
+  if (!isObj(e)) return null;
+  const t = Number(e.t);
+  // valid Date range, and not before 2000 (a typo, or seconds instead of milliseconds)
+  if (typeof e.t !== 'number' || !Number.isFinite(t) || t < 946684800000 || t > 8.64e15) return null;
+  if (typeof e.value !== 'number' || !Number.isFinite(e.value)) return null;
+  const out = { t: Math.round(t), value: clampInt(e.value, 0, 10, 0) };
+  const note = oneLine(e.note, LIMITS.note);
+  if (note) out.note = note;
+  return out;
+}
+
+/** Pain log, oldest first, at most MAX_PAIN_LOG entries (the most recent are kept). */
+export function cleanPainLog(log) {
+  const list = (Array.isArray(log) ? log : []).map(cleanPainEntry).filter(Boolean);
+  list.sort((a, b) => a.t - b.t);
+  return list.length > MAX_PAIN_LOG ? list.slice(list.length - MAX_PAIN_LOG) : list;
+}
 
 /**
  * Validate and normalise an unknown object into a Notebook.
@@ -182,6 +267,10 @@ export function validateNotebook(data) {
     let id = safeId(p.id) || uid('p');
     if (pageIds.has(id)) id = uid('p');
     pageIds.add(id);
+    const title = str(p.title, 200) || `Pagina ${i + 1}`;
+    // Unknown types (a future version) open as a sentence page rather than failing.
+    if (p.type === 'board') return { id, title, type: 'board', sentences: [], board: cleanBoard(p.board, ` della pagina ${i + 1}`) };
+    if (p.type === 'pain') return { id, title, type: 'pain', sentences: [], pain: { log: cleanPainLog(isObj(p.pain) ? p.pain.log : null) } };
     const list = Array.isArray(p.sentences) ? p.sentences : [];
     if (list.length > 1000) throw new NotebookError(`La pagina ${i + 1} ha troppe frasi.`);
     const sids = new Set();
@@ -200,7 +289,7 @@ export function validateNotebook(data) {
       }
       return { id: sid, text: str(s.text), overrides };
     });
-    return { id, title: str(p.title, 200) || `Pagina ${i + 1}`, sentences };
+    return { id, title, sentences };
   });
   if (!pages.length) pages.push(createPage('Pagina 1'));
   const now = Date.now();
@@ -412,7 +501,11 @@ export class Store {
     copy.id = uid('n');
     copy.title = `${src.title} (copia)`;
     copy.created = copy.updated = this.now();
-    for (const p of copy.pages) { p.id = uid('p'); for (const s of p.sentences) s.id = uid('s'); }
+    for (const p of copy.pages) {
+      p.id = uid('p');
+      for (const s of p.sentences) s.id = uid('s');
+      if (p.board) for (const it of p.board.items) it.id = uid('i');
+    }
     this.persist(copy);
     this.setCurrent(copy);
     return copy;
@@ -459,8 +552,10 @@ export class Store {
   page(pageId) { return this.current.pages.find(p => p.id === pageId) || null; }
   pageIndex(pageId) { return this.current.pages.findIndex(p => p.id === pageId); }
 
-  addPage(title = `Pagina ${this.current.pages.length + 1}`, index = this.current.pages.length) {
-    const p = createPage(title);
+  /** opts: { type: 'sentences'|'board'|'pain', template (board), byId (board: skip missing symbols) } */
+  addPage(title = `Pagina ${this.current.pages.length + 1}`, index = this.current.pages.length, opts = {}) {
+    const p = opts.type === 'board' ? createBoardPage(title, opts)
+      : opts.type === 'pain' ? createPainPage(title) : createPage(title);
     this.current.pages.splice(Math.max(0, Math.min(index, this.current.pages.length)), 0, p);
     this.touch('pages');
     return p;
@@ -489,6 +584,120 @@ export class Store {
     if (!this.current.pages.length) this.current.pages.push(createPage('Pagina 1'));
     this.touch('pages');
     return removed;
+  }
+
+  // ---- board pages ("Tabella")
+  board(pageId) {
+    const p = this.page(pageId);
+    return p && pageType(p) === 'board' ? p.board : null;
+  }
+  boardItem(pageId, itemId) {
+    const b = this.board(pageId);
+    return b ? b.items.find(it => it.id === itemId) || null : null;
+  }
+
+  /** Change prefix and/or number of columns. */
+  updateBoard(pageId, patch = {}) {
+    const b = this.board(pageId);
+    if (!b) return null;
+    if ('prefix' in patch) b.prefix = oneLine(patch.prefix, LIMITS.prefix);
+    if ('cols' in patch) b.cols = clampInt(patch.cols, BOARD_COLS.min, BOARD_COLS.max, b.cols);
+    this.touch('board');
+    return b;
+  }
+
+  /** Add {entryId, label, say?}; null when the board is full or the item is empty. */
+  addBoardItem(pageId, item, index = null) {
+    const b = this.board(pageId);
+    if (!b || b.items.length >= MAX_BOARD_ITEMS) return null;
+    const it = cleanBoardItem({ ...item, id: uid('i') }, new Set(b.items.map(x => x.id)));
+    if (!it) return null;
+    const i = index == null ? b.items.length : Math.max(0, Math.min(index, b.items.length));
+    b.items.splice(i, 0, it);
+    this.touch('board');
+    return it;
+  }
+
+  /** Edit label and/or spoken phrase (empty `say` = automatic phrase). */
+  updateBoardItem(pageId, itemId, patch = {}) {
+    const it = this.boardItem(pageId, itemId);
+    if (!it) return null;
+    if ('label' in patch) it.label = oneLine(patch.label, LIMITS.label) || it.label;
+    if ('say' in patch) {
+      const say = oneLine(patch.say, LIMITS.say);
+      if (say) it.say = say; else delete it.say;
+    }
+    this.touch('board');
+    return it;
+  }
+
+  /** Move an item by delta (-1 left, +1 right); returns its new index. */
+  moveBoardItem(pageId, itemId, delta) {
+    const b = this.board(pageId);
+    if (!b) return -1;
+    const i = b.items.findIndex(it => it.id === itemId), j = i + delta;
+    if (i < 0 || j < 0 || j >= b.items.length) return i;
+    [b.items[i], b.items[j]] = [b.items[j], b.items[i]];
+    this.touch('board');
+    return j;
+  }
+
+  /** Remove an item; returns {item, index} for undo. */
+  removeBoardItem(pageId, itemId) {
+    const b = this.board(pageId);
+    const i = b ? b.items.findIndex(it => it.id === itemId) : -1;
+    if (i < 0) return null;
+    const [item] = b.items.splice(i, 1);
+    this.touch('board');
+    return { item, index: i };
+  }
+
+  restoreBoardItem(pageId, index, item) {
+    const b = this.board(pageId);
+    if (!b || b.items.length >= MAX_BOARD_ITEMS || b.items.some(x => x.id === item.id)) return null;
+    b.items.splice(Math.max(0, Math.min(index, b.items.length)), 0, item);
+    this.touch('board');
+    return item;
+  }
+
+  // ---- pain pages ("Scala del dolore")
+  painLog(pageId) {
+    const p = this.page(pageId);
+    return p && pageType(p) === 'pain' ? p.pain.log : null;
+  }
+
+  /** Log a value 0..10 (with an optional note) at time t (default now). Returns the entry. */
+  addPainEntry(pageId, { value, note = '', t = this.now() } = {}) {
+    const log = this.painLog(pageId);
+    const e = log && cleanPainEntry({ t, value: Number(value), note });
+    if (!e) return null;
+    let i = log.length;
+    while (i > 0 && log[i - 1].t > e.t) i--;
+    log.splice(i, 0, e);
+    if (log.length > MAX_PAIN_LOG) log.splice(0, log.length - MAX_PAIN_LOG);
+    this.touch('pain');
+    return e;
+  }
+
+  /** Remove a log entry (the object itself); returns it, or null. */
+  removePainEntry(pageId, entry) {
+    const log = this.painLog(pageId);
+    const i = log ? log.indexOf(entry) : -1;
+    if (i < 0) return null;
+    log.splice(i, 1);
+    this.touch('pain');
+    return entry;
+  }
+
+  /** Put back a removed entry (undo), keeping the log sorted by time. */
+  restorePainEntry(pageId, entry) {
+    const log = this.painLog(pageId);
+    if (!log || log.includes(entry)) return null;
+    let i = log.length;
+    while (i > 0 && log[i - 1].t > entry.t) i--;
+    log.splice(i, 0, entry);
+    this.touch('pain');
+    return entry;
   }
 
   // ---- sentences
