@@ -1,15 +1,18 @@
 // "Modalità bambino": full-screen view with huge symbols and only the sentences.
-// Tapping a sentence reads it aloud; leaving requires a 2-second long press so
-// a child cannot exit by accident (Escape also exits, for adults with a keyboard).
-// Board pages show their grid with huge cells (a tap reads the phrase); pain pages
-// show the 0–10 scale (a tap reads "Il mio dolore è…"). Nothing can be edited and
-// the pain diary is NOT written from here: repeated taps by a child would fill it
-// with noise; an adult logs the value from the editor.
+// Tapping a sentence highlights and enlarges it, so the communication partner sees
+// what the child points at; leaving requires a 2-second long press so a child cannot
+// exit by accident (Escape also exits, for adults with a keyboard).
+// Board pages show their grid with huge cells and pain pages the 0–10 scale: a tap
+// lights up the cell and shows its phrase ("Ho bisogno dell'acqua", "Il mio dolore
+// è…") in large text in a banner above. Nothing can be edited and the pain diary is
+// NOT written from here: repeated taps by a child would fill it with noise; an adult
+// logs the value from the editor.
 import { stripElements } from './strip.js';
 import { icon } from './icons.js';
 import { pageType } from './store.js';
-import { boardGridElement, speakBoardItem, onGridKey } from './board.js';
-import { painScaleElement, painPhrase } from './pain-page.js';
+import { markChosen, showMessage } from './dom.js';
+import { boardGridElement, boardBanner, boardPhrase, onGridKey } from './board.js';
+import { painScaleElement, painBanner, painPhrase } from './pain-page.js';
 
 export const EXIT_HOLD_MS = 2000;
 
@@ -26,17 +29,18 @@ export function createKidMode(ctx) {
     const type = pageType(page);
     const body = type === 'board'
       ? (page.board.items.length
-        ? boardGridElement(h, page.board, { byId: ctx.byId, lexicon: ctx.lexicon, cls: 'kid-board' })
+        ? [boardBanner(h), boardGridElement(h, page.board, { byId: ctx.byId, lexicon: ctx.lexicon, cls: 'kid-board' })]
         : h('p', { class: 'kid-empty', text: 'Questa tabella è vuota.' }))
       : type === 'pain'
         ? h('div', { class: 'kid-pain' },
           h('p', { class: 'kid-pain-ask', text: 'Quanto ti fa male?' }),
+          painBanner(h),
           painScaleElement(h, { cls: 'kid-pain-scale' }))
         : list.length
       ? h('ol', { class: 'kid-list' }, list.map(s => {
         const cells = ctx.cellsForSentence(s);
         return h('li', {},
-          h('button', { type: 'button', class: 'kid-sentence', dataset: { sid: s.id }, 'aria-label': `Leggi: ${s.text}` },
+          h('button', { type: 'button', class: 'kid-sentence', dataset: { sid: s.id }, 'aria-label': s.text },
             h('span', { class: 'strip kid-strip' }, stripElements(h, cells))));
       }))
       : h('p', { class: 'kid-empty', text: 'Questa pagina è vuota.' });
@@ -55,22 +59,9 @@ export function createKidMode(ctx) {
       nav);
   }
 
-  function speakSentence(btn) {
-    const nb = ctx.store.current;
-    const page = nb.pages[pageIdx];
-    const s = page && page.sentences.find(x => x.id === btn.dataset.sid);
-    if (!s) return;
-    const cells = ctx.cellsForSentence(s).filter(c => c.kind !== 'punct');
-    const els = new Map([...btn.querySelectorAll('.cell')].map(e => [e.dataset.index, e]));
-    for (const b of el.querySelectorAll('.kid-sentence.is-speaking')) b.classList.remove('is-speaking');
-    btn.classList.add('is-speaking');
-    const clear = () => { for (const e of btn.querySelectorAll('.speaking')) e.classList.remove('speaking'); };
-    const ok = ctx.speakSentenceText(s.text, {
-      words: cells.map(c => ({ start: c.start, end: c.end })),
-      onWord: i => { clear(); const c = cells[i]; const e = c && els.get(String(c.index)); if (e) e.classList.add('speaking'); },
-      onEnd: () => { clear(); btn.classList.remove('is-speaking'); },
-    });
-    if (!ok) { btn.classList.add('pulse'); setTimeout(() => btn.classList.remove('pulse'), 600); }
+  /** A tapped sentence is highlighted and enlarged until another one is tapped. */
+  function chooseSentence(btn) {
+    markChosen(el, '.kid-sentence', btn);
   }
 
   function startHold() {
@@ -84,34 +75,35 @@ export function createKidMode(ctx) {
     if (el) el.classList.remove('holding');
   }
 
-  function speakBoard(btn) {
+  function chooseBoardItem(btn) {
     const page = ctx.store.current.pages[pageIdx];
     const it = page && page.board && page.board.items.find(x => x.id === btn.dataset.iid);
-    if (it) speakBoardItem(ctx, page.board, it, btn);
+    if (!it) return;
+    markChosen(el, '.board-item', btn);
+    showMessage(el.querySelector('.say-banner'), boardPhrase(page.board, it, { lexicon: ctx.lexicon, byId: ctx.byId }));
   }
 
-  function speakPain(btn) {
+  function choosePain(btn) {
     const v = Number(btn.dataset.value);
     for (const b of el.querySelectorAll('.pain-btn')) {
       const on = b === btn;
       b.classList.toggle('is-selected', on);
       b.setAttribute('aria-pressed', on ? 'true' : 'false');
     }
-    ctx.speakSentenceText(painPhrase(v));
+    showMessage(el.querySelector('.say-banner'), painPhrase(v));
   }
 
   function onClick(e) {
     const s = e.target.closest('.kid-sentence');
-    if (s) return speakSentence(s);
+    if (s) return chooseSentence(s);
     const cell = e.target.closest('.board-item');
-    if (cell) return speakBoard(cell);
+    if (cell) return chooseBoardItem(cell);
     const pain = e.target.closest('.pain-btn');
-    if (pain) return speakPain(pain);
+    if (pain) return choosePain(pain);
     const go = e.target.closest('[data-go]');
     if (go) {
       const n = ctx.store.current.pages.length;
       pageIdx = Math.max(0, Math.min(n - 1, pageIdx + Number(go.dataset.go)));
-      ctx.speech && ctx.speech.stop();
       render();
       const again = el.querySelector(`[data-go="${go.dataset.go}"]`);
       if (again && !again.disabled) again.focus();
@@ -155,7 +147,6 @@ export function createKidMode(ctx) {
   function exit() {
     if (!el) return;
     cancelHold();
-    ctx.speech && ctx.speech.stop();
     try { if (doc.fullscreenElement && doc.exitFullscreen) doc.exitFullscreen().catch(() => {}); } catch { /* ignore */ }
     el.remove();
     el = null;

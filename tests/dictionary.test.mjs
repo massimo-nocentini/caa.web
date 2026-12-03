@@ -21,7 +21,7 @@ async function mount(t) {
   doc.body.innerHTML = '<div id="app"></div>';
   const store = new Store({ storage: memoryStorage(), debounceMs: 5 });
   store.init();
-  const app = createApp(doc.getElementById('app'), { store, lexicon, registry, speech: null });
+  const app = createApp(doc.getElementById('app'), { store, lexicon, registry });
   t.after(async () => { store.flush(); await win.happyDOM.abort(); win.close(); });
   return { win, doc, app, store, root: doc.getElementById('app') };
 }

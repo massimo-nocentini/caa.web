@@ -161,7 +161,7 @@ export function openNotebookDialog(ctx) {
 
 /** Settings dialog: changes apply immediately through onChange(patch). */
 export function settingsDialog(ctx, { onChange }) {
-  const { h, store, speech } = ctx;
+  const { h, store } = ctx;
   const s = store.current.settings;
   const radios = (name, legend, options, value) => h('fieldset', { class: 'field seg' },
     h('legend', { text: legend }),
@@ -177,18 +177,6 @@ export function settingsDialog(ctx, { onChange }) {
       h('input', { type: 'checkbox', id: fid, name, checked: !!value }),
       h('label', { for: fid }, label, hint ? h('span', { class: 'hint', text: hint }) : null));
   };
-  const rateId = `rate-${++seq}`, voiceId = `voice-${++seq}`;
-  const rate = h('input', { type: 'range', id: rateId, name: 'speechRate', min: '0.5', max: '1.5', step: '0.1', value: String(s.speechRate) });
-  const rateOut = h('output', { for: rateId, text: rateLabel(s.speechRate) });
-  const voice = h('select', { id: voiceId, name: 'voice' });
-  const fillVoices = () => {
-    const list = speech && speech.available ? speech.voices() : [];
-    voice.replaceChildren(h('option', { value: '', text: 'Automatica (italiano)' }),
-      ...list.map(v => h('option', { value: v.voiceURI, text: `${v.name} (${v.lang})`, selected: v.voiceURI === store.current.settings.voice })));
-  };
-  fillVoices();
-  if (speech && speech.onVoicesChanged) speech.onVoicesChanged(fillVoices);
-
   const legend = h('ul', { class: 'pos-legend', 'aria-label': 'Legenda dei colori' },
     [...new Map(Object.values(POS_COLORS).map(c => [c.label, c])).values()].map(c =>
       h('li', {}, h('span', { class: 'swatch', style: `background:${c.bg};border-color:${c.border}` }), c.label)));
@@ -202,11 +190,6 @@ export function settingsDialog(ctx, { onChange }) {
     check('logicalAnalysis', 'Analisi logica', s.logicalAnalysis, 'Sotto i simboli, parentesi colorate con un’etichetta mostrano soggetto, predicato e complementi, come a scuola.'),
     roleLegend(h),
     radios('showFunctionWords', 'Parole piccole senza simbolo (ausiliari, articoli se senza simbolo)', [['true', 'Mostra come testo'], ['false', 'Nascondi']], String(s.showFunctionWords)),
-    h('div', { class: 'field' }, h('label', { for: rateId }, 'Velocità di lettura ', rateOut), rate),
-    h('div', { class: 'field' }, h('label', { for: voiceId, text: 'Voce' }), voice,
-      speech && speech.available
-        ? h('button', { type: 'button', class: 'btn btn-small', onclick: () => speech.speak('Ciao! Questa è la mia voce.', { rate: store.current.settings.speechRate, voiceURI: store.current.settings.voice }) }, h('span', { html: icon('speaker') }), 'Prova la voce')
-        : h('p', { class: 'hint', text: 'La lettura ad alta voce non è disponibile su questo dispositivo.' })),
   ];
   body.push(storageSection(ctx));
   const onInput = e => {
@@ -214,13 +197,11 @@ export function settingsDialog(ctx, { onChange }) {
     if (!t.name) return;
     let v = t.type === 'checkbox' ? t.checked : t.value;
     if (t.name === 'showFunctionWords') v = v === 'true';
-    if (t.name === 'speechRate') { v = Number(v); rateOut.textContent = rateLabel(v); }
     onChange({ [t.name]: v });
   };
   const p = modal(ctx, { title: 'Impostazioni', cls: 'dlg-wide', body, buttons: [{ label: 'Chiudi', value: 'ok', primary: true }] });
   const dlg = ctx.lastDialog;
   dlg.addEventListener('change', onInput);
-  dlg.addEventListener('input', e => { if (e.target.type === 'range') onInput(e); });
   return p;
 }
 
@@ -267,9 +248,4 @@ function storageSection(ctx) {
     h('p', { text: BACKEND_TEXT[store.backend] || BACKEND_TEXT.localstorage }),
     status, btn, usage,
     h('p', { class: 'hint', text: 'Consiglio: ogni tanto usa «Esporta» per tenere una copia del quaderno in un file.' }));
-}
-
-function rateLabel(r) {
-  const n = Number(r);
-  return n < 0.8 ? '(lenta)' : n > 1.1 ? '(veloce)' : '(normale)';
 }

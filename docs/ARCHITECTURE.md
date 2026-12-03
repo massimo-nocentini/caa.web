@@ -17,7 +17,8 @@ Widgit, ARASAAC, PCS or other sets). Grammar is visible on the symbols:
 
 No data ever leaves the device: notebooks live in IndexedDB (`js/notebook/idb.js`: sync in-memory
 copy, write-through, localStorage mirror + migration, `navigator.storage.persist()`), with JSON
-export/import, A4 printing and read-aloud via the Web Speech API (`it-IT`).
+export/import and A4 printing. The app makes no sound: a tap on a board cell or a pain value
+shows its phrase in large text (see below) for the communication partner to read.
 
 ## File layout (who owns what)
 
@@ -27,7 +28,7 @@ css/app.css                 UI agent (screen + @media print)
 js/main.js                  UI agent: bootstrap
 js/notebook/store.js        UI agent: model, Storage-interface persistence, import/export, sample notebook
 js/notebook/idb.js          durable browser storage (IndexedDB + persistent-storage request)
-js/notebook/ui.js           UI agent: editor, symbol picker, toolbar, speech, print
+js/notebook/ui.js           UI agent: editor, symbol picker, toolbar, print
 js/render/symbol.js         UI agent: renderSymbol() + grammar markers + POS colours
 js/grammar/it.js            grammar agent: Italian morphology + tokenizer + lexicon
 js/grammar/roles.js         "analisi logica": grammatical roles of a tokenized sentence (pure)
@@ -205,12 +206,13 @@ Page     = { id, title, type?, sentences: Sentence[], board?, pain? }
 // type: 'sentences' (default: pages without `type`, i.e. every notebook made before page types)
 //       'board' (Tabella) | 'pain' (Scala del dolore); typed pages keep `sentences: []`
 Board    = { prefix: string /* ≤120, e.g. "Ho bisogno di" */, cols: 3..6, items: BoardItem[] /* ≤96 */ }
-BoardItem = { id, entryId: string|null /* registry id, null = placeholder */, label /* ≤60 */, say? /* ≤200 */ }
+BoardItem = { id, entryId: string|null /* registry id, null = placeholder */, label /* ≤60 */, say? /* ≤200, "Frase mostrata" */ }
 Pain     = { log: [{ t: epoch ms, value: 0..10, note? /* ≤200 */ }] }   // oldest first, ≤5000 (oldest dropped)
 Sentence = { id, text, overrides: { [tokenKey]: Override } }
 // tokenKey = `${normalizedWord}#${occurrenceIndex}` so overrides survive edits elsewhere in the sentence
 Override = { entryId?: string|null /* null = text only */, number?, tense?, negated?: boolean }
-settings = { symbolSize: 'S'|'M'|'L'|'XL', posColor: true, showFunctionWords: true, articleSymbols: true, logicalAnalysis: false, font: 'stampatello'|'normale', speechRate }
+settings = { symbolSize: 'S'|'M'|'L'|'XL', posColor: true, showFunctionWords: true, articleSymbols: true, logicalAnalysis: false, font: 'stampatello'|'normale' }
+// unknown settings keys (e.g. options of older versions) are dropped on load/import
 ```
 Validation (`validateNotebook`, also used for every load and import) is strict for typed pages:
 ids regenerated unless `[A-Za-z0-9_-]{1,64}`, `entryId` kept only if `[a-z0-9_]{1,64}`, strings made
@@ -224,8 +226,15 @@ label is a known form (lexicon lookup) the article is added where Italian needs 
 di/a/da/in/su as an articulated preposition ("Ho bisogno della mamma", "dell'acqua"), after
 male/con/per/voglio/piace… as a definite article ("Mi fa male la testa", plural "Mi fanno male i
 denti"). The lexicon also gives the features the symbol is drawn with ("infermiera" → feminine
-variant, "denti" → plural marker). Child mode reads boards and the pain scale but never writes the
-pain diary (an adult logs it in the editor).
+variant, "denti" → plural marker).
+
+Tap feedback is visual only (no audio). On a board (editor and child mode) the tapped cell gets
+`.is-chosen` + `aria-current="true"` and its phrase appears in large text in the message banner
+above the grid (`dom.js messageBanner/showMessage`: a `.say-banner` with `aria-live="polite"`, so
+screen readers announce it; it shows a hint while nothing is chosen). The pain scale does the same
+with `painPhrase` ("Il mio dolore è 6: ancora di più.") and `.is-selected` + `aria-pressed`. In
+child mode a tapped sentence is highlighted and enlarged (`.is-chosen` + `aria-current`). Child
+mode never writes the pain diary (an adult logs it in the editor).
 
 Storage key prefix `caa.v1.`; a list of notebooks plus the current one. Export = JSON file
 download (`quaderno-<title>.caa.json`), import = file input with validation. The first

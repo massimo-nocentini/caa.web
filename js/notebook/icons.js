@@ -1,8 +1,6 @@
 // Small original UI icons (24×24 line drawings), used inside buttons with
 // Italian aria-labels or visible text. Decorative: always aria-hidden.
 const P = {
-  speaker: '<path d="M4 9.5h3.5L12 5.5v13L7.5 14.5H4z" fill="currentColor"/><path d="M15.5 9a4 4 0 0 1 0 6M18 6.5a7.5 7.5 0 0 1 0 11"/>',
-  stop: '<rect x="6" y="6" width="12" height="12" rx="2.5" fill="currentColor"/>',
   up: '<path d="M12 19V5M6 11l6-6 6 6"/>',
   down: '<path d="M12 5v14M6 13l6 6 6-6"/>',
   trash: '<path d="M4.5 7h15M9.5 7V4.5h5V7M6.5 7l1 13h9l1-13M10.5 11v5.5M13.5 11v5.5"/>',

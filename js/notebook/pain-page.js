@@ -1,5 +1,6 @@
 // "Scala del dolore" page: a 0–10 scale with the faces of js/symbols/pain.js above the
-// even values. Tapping a value selects it and reads "Il mio dolore è 6: ancora di più";
+// even values. Tapping a value selects it and shows "Il mio dolore è 6: ancora di più."
+// in large text in the banner above the scale (for the communication partner);
 // «Segna» adds {t, value, note?} to the page's diary (undo in the toast). The diary is
 // a list (most recent first) plus a small chart of the last 24 hours (pure SVG).
 // The scale builders are shared with child mode and the print view.
@@ -7,6 +8,7 @@
 import { PAIN_FACES, painFace } from '../symbols/pain.js';
 import { SYMBOL_ATTRS } from '../symbols/base.js';
 import { icon } from './icons.js';
+import { messageBanner, showMessage } from './dom.js';
 
 export const PAIN_DISCLAIMER = 'Strumento per comunicare, non sostituisce la valutazione del personale sanitario.';
 const DAY = 24 * 60 * 60 * 1000;
@@ -18,10 +20,17 @@ export function faceSvg(value, cls = 'pain-face-svg') {
   return `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" viewBox="0 0 100 100" ${SYMBOL_ATTRS} aria-hidden="true" focusable="false">${f.svg}</svg>`;
 }
 
+export const PAIN_HINT = 'Tocca un numero: la frase compare qui.';
+
 /** "Il mio dolore è 6: ancora di più." */
 export function painPhrase(value) {
   const v = Math.max(0, Math.min(10, Math.round(Number(value) || 0)));
   return `Il mio dolore è ${v}: ${painFace(v).label.toLocaleLowerCase('it')}.`;
+}
+
+/** The banner above a pain scale (see messageBanner); `value` = chosen value or null. */
+export function painBanner(h, value = null) {
+  return messageBanner(h, PAIN_HINT, value == null ? '' : painPhrase(value));
 }
 
 /**
@@ -127,6 +136,7 @@ export function createPainView(ctx) {
     container.replaceChildren(h('section', { class: 'pain-view', 'aria-label': 'Scala del dolore' },
       h('p', { class: 'pain-disclaimer', role: 'note' }, h('span', { class: 'pain-i', 'aria-hidden': 'true', text: 'i' }), PAIN_DISCLAIMER),
       h('p', { class: 'pain-ask', text: 'Quanto ti fa male? Tocca un numero.' }),
+      painBanner(h, selected),
       painScaleElement(h, { selected }),
       h('div', { class: 'pain-mark-row' },
         h('div', { class: 'field pain-note-field' },
@@ -164,7 +174,7 @@ export function createPainView(ctx) {
       mark.disabled = false;
       mark.lastElementChild.textContent = `Segna ${v} nel diario`;
     }
-    ctx.speakSentenceText(painPhrase(v));
+    showMessage(container.querySelector('.say-banner'), painPhrase(v));
   }
 
   function mark() {

@@ -29,7 +29,6 @@ const CORE = [
   'js/notebook/dialogs.js',
   'js/notebook/kidmode.js',
   'js/notebook/print.js',
-  'js/notebook/speech.js',
   'js/notebook/dom.js',
   'js/notebook/icons.js',
   'js/notebook/fallback-lexicon.js',

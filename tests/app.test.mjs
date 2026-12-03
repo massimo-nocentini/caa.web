@@ -153,14 +153,16 @@ test('board and pain pages of the sample notebook use real symbols and faces', a
   assert.deepEqual(errors, [], 'no console errors');
 });
 
-test('child mode: enters with big symbols, tapping reads aloud, Escape exits', async () => {
+test('child mode: enters with big symbols, tapping highlights the sentence, Escape exits', async () => {
   doc.querySelector('[data-ref="kidBtn"]').click();
   await sleep(20);
   assert.ok(doc.getElementById('app').classList.contains('kid-on'));
   const kid = doc.querySelector('.kid-sentence');
   assert.ok(kid, 'kid sentences shown');
   assert.ok(kid.querySelector('svg.sym'), 'symbols in child mode');
-  kid.click(); // no speech engine in happy-dom: must not throw
+  kid.click();
+  assert.ok(kid.classList.contains('is-chosen'), 'the tapped sentence is highlighted');
+  assert.equal(kid.getAttribute('aria-current'), 'true');
   kid.dispatchEvent(new win.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
   await sleep(20);
   assert.ok(!doc.getElementById('app').classList.contains('kid-on'));

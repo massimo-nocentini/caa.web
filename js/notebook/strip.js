@@ -60,7 +60,7 @@ export function cellLabel(cell) {
 /**
  * Build cell elements. `interactive` → <button> cells (editor); otherwise <span>.
  * Returns the list of elements (hidden function words are skipped); each element
- * has dataset.index = token index so speech can highlight it.
+ * has dataset.index = token index (the popover and focus find the cell by it).
  */
 export function stripElements(h, cells, { interactive = false } = {}) {
   const out = [];

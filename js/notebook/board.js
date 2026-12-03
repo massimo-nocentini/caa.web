@@ -1,12 +1,15 @@
-// "Tabella" page: a communication board. A grid of big symbol buttons; a tap reads
-// the item's phrase aloud (`say`, or the board prefix + the word, made grammatical
-// where easy: "Mi fa male" + testa → "Mi fa male la testa", "Ho bisogno di" + mamma →
-// "Ho bisogno della mamma"). "Modifica tabella" lets an adult add symbols with the
-// picker, remove/move items, edit the word and the phrase, the prefix and the columns.
-// The cell builders are shared with child mode and the print view.
+// "Tabella" page: a communication board. A grid of big symbol buttons; a tap lights up
+// the cell and shows the item's phrase in large text in the banner above the grid, so
+// the communication partner can read what the child points at (`say`, or the board
+// prefix + the word, made grammatical where easy: "Mi fa male" + testa → "Mi fa male la
+// testa", "Ho bisogno di" + mamma → "Ho bisogno della mamma"). "Modifica tabella" lets
+// an adult add symbols with the picker, remove/move items, edit the word and the
+// phrase, the prefix and the columns. The cell builders are shared with child mode
+// and the print view.
 import { renderSymbol, renderUnknown } from '../render/symbol.js';
 import { icon } from './icons.js';
 import { promptDialog } from './dialogs.js';
+import { messageBanner, showMessage, markChosen } from './dom.js';
 import { BOARD_COLS, MAX_BOARD_ITEMS, pageType } from './store.js';
 
 // ------------------------------------------------------------------ grammar helpers
@@ -53,7 +56,7 @@ function knownForm(item, entry, lexicon) {
   try { return ((lexicon && lexicon.lookup && lexicon.lookup(item.label)) || []).some(m => m && m.entryId === entry.id); } catch { return false; }
 }
 
-/** The sentence read aloud for an item. */
+/** The phrase shown for an item. */
 export function boardPhrase(board, item, { lexicon = null, byId = null } = {}) {
   if (item.say) return item.say;
   const label = String(item.label || '').trim();
@@ -101,7 +104,7 @@ function itemSymbol(item, entry, features) {
 
 /**
  * One board cell. tag 'button' (editor, child mode) or 'span' (print).
- * The accessible name says the word and the phrase that will be read.
+ * The accessible name says the word and the phrase it shows.
  */
 export function boardItemElement(h, board, item, { byId, lexicon, tag = 'button' }) {
   const entry = item.entryId && byId ? byId.get(item.entryId) : null;
@@ -110,7 +113,7 @@ export function boardItemElement(h, board, item, { byId, lexicon, tag = 'button'
   const attrs = { class: `board-item${entry ? ` pos-${entry.pos}` : ' is-unknown'}`, dataset: { iid: item.id } };
   if (tag === 'button') {
     attrs.type = 'button';
-    attrs['aria-label'] = phrase === item.label ? item.label : `${item.label}: leggi «${phrase}»`;
+    attrs['aria-label'] = phrase === item.label ? item.label : `${item.label}: «${phrase}»`;
   } else {
     attrs.role = 'img';
     attrs['aria-label'] = item.label;
@@ -126,15 +129,15 @@ export function boardGridElement(h, board, { byId, lexicon, tag = 'button', cls 
     board.items.map(it => boardItemElement(h, board, it, { byId, lexicon, tag })));
 }
 
-/** Read an item aloud and highlight its cell for at least a moment. */
-export function speakBoardItem(ctx, board, item, el) {
-  const text = boardPhrase(board, item, { lexicon: ctx.lexicon, byId: ctx.byId });
-  const t0 = Date.now();
-  if (el) el.classList.add('speaking');
-  const clear = () => setTimeout(() => { if (el) el.classList.remove('speaking'); }, Math.max(0, 900 - (Date.now() - t0)));
-  ctx.speakSentenceText(text, { onEnd: clear });
-  return text;
+export const BOARD_HINT = 'Tocca un simbolo: la frase compare qui.';
+
+/** The banner above a board grid (see messageBanner). */
+export function boardBanner(h, text = '') {
+  return messageBanner(h, BOARD_HINT, text);
 }
+
+/** Prefix chip text: "Ho bisogno di…". */
+const prefixText = prefix => `${String(prefix || '').trim().replace(/[\s….:]+$/, '')}…`;
 
 /** Arrow keys move between the cells of a grid (Home/End too). */
 export function onGridKey(e, win) {
@@ -159,19 +162,22 @@ export function onGridKey(e, win) {
 // ------------------------------------------------------------------ editor view
 
 let seq = 0;
+// The prefix chip can be chosen like a cell; never a valid item id ([A-Za-z0-9_-]).
+const PREFIX_CHOICE = '#prefix';
 
 export function createBoardView(ctx) {
   const { h, store } = ctx;
   let editing = false;
   let container = null;
   let pageId = null;
+  let chosen = null; // id of the tapped item, PREFIX_CHOICE, or null
 
   const board = () => store.board(pageId);
   const page = () => store.page(pageId);
 
   function render(el, p) {
     container = el;
-    if (pageId !== p.id) editing = false;
+    if (pageId !== p.id) { editing = false; chosen = null; }
     pageId = p.id;
     draw();
   }
@@ -201,7 +207,7 @@ export function createBoardView(ctx) {
         h('span', { html: icon('plus') }), h('span', { text: 'Aggiungi un simbolo' })))
       : null;
 
-    const grid = h('div', { class: `board-grid${editing ? ' is-editing' : ''}`, dataset: { cols: String(b.cols) }, role: 'group', 'aria-label': editing ? 'Simboli della tabella (modifica)' : 'Tabella: tocca un simbolo per sentirlo' },
+    const grid = h('div', { class: `board-grid${editing ? ' is-editing' : ''}`, dataset: { cols: String(b.cols) }, role: 'group', 'aria-label': editing ? 'Simboli della tabella (modifica)' : 'Tabella: tocca un simbolo per mostrare la frase' },
       b.items.map((it, i) => {
         const cell = boardItemElement(h, b, it, { byId: ctx.byId, lexicon: ctx.lexicon });
         if (!editing) return cell;
@@ -218,7 +224,9 @@ export function createBoardView(ctx) {
       ? 'La tabella è vuota: premi «Aggiungi un simbolo» e scegli i simboli.'
       : 'La tabella è vuota. Premi «Modifica tabella» per aggiungere i simboli.' });
 
-    container.replaceChildren(h('section', { class: 'board-view', 'aria-label': 'Tabella' }, bar, settings, empty, grid));
+    const banner = b.items.length ? boardBanner(h) : null;
+    container.replaceChildren(h('section', { class: 'board-view', 'aria-label': 'Tabella' }, bar, settings, empty, banner, grid));
+    paintChoice();
     if (focus) {
       const target = typeof focus === 'function' ? focus(container) : container.querySelector(focus);
       if (target) target.focus();
@@ -230,6 +238,28 @@ export function createBoardView(ctx) {
     draw('.board-edit-toggle');
     ctx.announce(on ? 'Modifica della tabella attiva' : 'Modifiche finite');
     if (!on && ctx.picker && ctx.picker.isOpen()) ctx.picker.close(false);
+  }
+
+  function chosenText(b) {
+    if (chosen === PREFIX_CHOICE) return b.prefix.trim() ? prefixText(b.prefix) : '';
+    const it = chosen && b.items.find(x => x.id === chosen);
+    return it ? boardPhrase(b, it, { lexicon: ctx.lexicon, byId: ctx.byId }) : '';
+  }
+
+  /** Light up the chosen cell (or prefix chip) and show its phrase in the banner. */
+  function paintChoice() {
+    const b = board();
+    if (!container || !b) return;
+    const text = chosenText(b);
+    if (!text) chosen = null;
+    const el = chosen === PREFIX_CHOICE ? container.querySelector('.board-prefix') : chosen ? itemEl(chosen) : null;
+    markChosen(container, 'button.board-item, .board-prefix', el);
+    showMessage(container.querySelector('.say-banner'), text);
+  }
+
+  function choose(id) {
+    chosen = id;
+    paintChoice();
   }
 
   function itemEl(iid) {
@@ -247,7 +277,7 @@ export function createBoardView(ctx) {
       title: 'Cambia il simbolo della tabella',
       fields: [
         { name: 'label', label: 'Parola sotto il simbolo', value: it.label },
-        { name: 'say', label: 'Frase da leggere (vuota = automatica)', value: it.say || '', placeholder: auto },
+        { name: 'say', label: 'Frase mostrata (vuota = automatica)', value: it.say || '', placeholder: auto },
       ],
       okLabel: 'Salva',
     });
@@ -281,13 +311,12 @@ export function createBoardView(ctx) {
     const b = board();
     if (!b) return;
     if (btn.classList.contains('board-item')) {
-      const it = b.items.find(x => x.id === btn.dataset.iid);
-      if (it) speakBoardItem(ctx, b, it, btn);
+      if (b.items.some(x => x.id === btn.dataset.iid)) choose(btn.dataset.iid);
       return;
     }
     const act = btn.dataset.bact;
     const iid = btn.dataset.iid;
-    if (act === 'prefix') ctx.speakSentenceText(b.prefix);
+    if (act === 'prefix') choose(PREFIX_CHOICE);
     else if (act === 'edit') setEditing(!editing);
     else if (act === 'add') ctx.picker.open({ pointer: e.detail > 0 });
     else if (act === 'left' || act === 'right') {
@@ -298,23 +327,29 @@ export function createBoardView(ctx) {
     else if (act === 'remove') removeItem(iid);
   }
 
+  /** The prefix as a chip that can be tapped like a cell ("Ho bisogno di…"); none without a prefix. */
   function prefixEl(b) {
-    return b.prefix
-      ? h('button', { type: 'button', class: 'btn board-prefix', dataset: { bact: 'prefix' }, 'aria-label': `Leggi: ${b.prefix}` },
-        h('span', { html: icon('speaker') }), h('span', { class: 'board-prefix-text', text: `${b.prefix.replace(/[\s….]+$/, '')}…` }))
-      : h('span', { class: 'board-hint', text: 'Tocca un simbolo per sentirlo.' });
+    return b.prefix.trim()
+      ? h('button', { type: 'button', class: 'btn board-prefix', dataset: { bact: 'prefix' } },
+        h('span', { class: 'board-prefix-text', text: prefixText(b.prefix) }))
+      : null;
   }
 
   function onPrefixInput(input) {
     store.updateBoard(pageId, { prefix: input.value });
-    // The phrases changed: redraw the prefix chip and the cells, but not the field (caret).
+    // The phrases changed: redraw the prefix chip, the cells and the banner, but not the field (caret).
     const b = board();
-    const old = container.querySelector('.board-bar .board-prefix, .board-bar .board-hint');
-    if (old) old.replaceWith(prefixEl(b));
+    const bar = container.querySelector('.board-bar');
+    const old = bar && bar.querySelector('.board-prefix');
+    const chip = prefixEl(b);
+    if (old && chip) old.replaceWith(chip);
+    else if (old) old.remove();
+    else if (chip && bar) bar.prepend(chip);
     for (const cell of container.querySelectorAll('button.board-item')) {
       const it = b.items.find(x => x.id === cell.dataset.iid);
       if (it) cell.replaceWith(boardItemElement(h, b, it, { byId: ctx.byId, lexicon: ctx.lexicon }));
     }
+    paintChoice();
   }
 
   function onColsChange(radio) {

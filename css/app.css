@@ -235,10 +235,6 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
 }
 .cell.has-override .cell-word { text-decoration: underline dotted rgba(0, 0, 0, .35); text-underline-offset: 4px; }
 .cell[aria-expanded="true"] { border-color: var(--accent); background: var(--accent-soft); }
-.cell.speaking {
-  border-color: var(--warm) !important; background: var(--warm-soft) !important;
-  box-shadow: 0 0 0 3px rgba(229, 154, 47, .35); transform: translateY(-3px) scale(1.05);
-}
 
 .sentence-edit { display: flex; align-items: center; gap: 8px; margin-top: 10px; }
 .sentence-input {
@@ -247,7 +243,6 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
 }
 .sentence-input::placeholder { color: #a79d8c; text-transform: none; }
 .sentence-input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(43, 106, 137, .18); }
-.sentence.is-speaking .sentence-input { border-color: var(--warm); }
 .sentence-tools { display: flex; gap: 2px; opacity: .55; transition: opacity .15s; }
 .sentence:hover .sentence-tools, .sentence:focus-within .sentence-tools { opacity: 1; }
 @media (hover: none) { .sentence-tools { opacity: 1; } }
@@ -258,7 +253,7 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
 .stampatello .cell-word, .stampatello .sentence-input, .stampatello .kid-title,
 .stampatello .print-title, .stampatello .pick-word, .stampatello .pop-title strong,
 .stampatello .board-label, .stampatello .board-prefix-text, .stampatello .print-prefix,
-.stampatello .dict-word, .stampatello .kid-pain-ask {
+.stampatello .dict-word, .stampatello .kid-pain-ask, .stampatello .say-banner:not(.is-empty) {
   text-transform: uppercase; letter-spacing: .02em;
 }
 
@@ -427,7 +422,6 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
   width: 100%; min-height: 46px; padding: 8px 12px; font-size: 18px; border: 2px solid var(--line); border-radius: 10px; background: #fff;
 }
 .field input[type="text"]:focus, .field select:focus { outline: none; border-color: var(--accent); }
-.field input[type="range"] { width: 100%; min-height: 44px; accent-color: var(--accent); }
 .field .btn { margin-top: 8px; }
 .seg-row { display: flex; flex-wrap: wrap; gap: 6px; }
 .seg-opt { position: relative; }
@@ -509,8 +503,13 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
   border: 3px solid #eadfcb; border-radius: 26px; box-shadow: 0 2px 0 #eadfcb;
 }
 .kid-sentence:active { transform: translateY(1px); }
-.kid-sentence.is-speaking { border-color: var(--warm); box-shadow: 0 0 0 5px rgba(229, 154, 47, .25); }
-.kid-sentence.pulse { animation: flash .6s; }
+/* the sentence the child tapped: highlighted and with bigger symbols, for the partner to see */
+.kid-sentence.is-chosen {
+  border-color: var(--warm); background: var(--warm-soft); box-shadow: 0 0 0 6px rgba(229, 154, 47, .3);
+  --sym: clamp(130px, 20vw, 250px); --word: clamp(26px, 3.6vw, 42px);
+}
+.kid .say-banner { min-height: 96px; border-width: 4px; border-radius: 26px; font-size: clamp(28px, 5vw, 56px); }
+.kid .say-banner.is-empty { font-size: clamp(18px, 2.4vw, 24px); }
 .kid-strip { min-height: 0; gap: 10px; }
 .kid-empty { font-size: 24px; color: var(--muted); text-align: center; margin-top: 20vh; }
 .kid-nav { display: flex; align-items: center; justify-content: center; gap: 24px; padding: 8px; }
@@ -544,7 +543,18 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
   min-height: 52px; padding: 6px 20px 6px 14px; border-radius: 999px; white-space: normal; text-align: left;
   background: var(--warm-soft); border-color: #efc985; font-size: 20px; font-weight: 750;
 }
-.board-hint { color: var(--muted); font-style: italic; }
+.board-edit-toggle { margin-left: auto; }
+.board-prefix.is-chosen { border-color: var(--warm); box-shadow: 0 0 0 4px rgba(229, 154, 47, .4); }
+/* message banner of boards and the pain scale: the chosen phrase, large, for the partner to read */
+.say-banner {
+  display: flex; align-items: center; justify-content: center; min-height: 76px; margin: 0 0 14px; padding: 12px 20px;
+  border: 3px solid var(--warm); border-radius: 18px; background: var(--warm-soft); color: var(--ink);
+  font-size: clamp(22px, 3.4vw, 36px); font-weight: 800; line-height: 1.2; text-align: center; overflow-wrap: anywhere;
+}
+.say-banner.is-empty {
+  border-style: dashed; border-color: var(--line); background: transparent; color: var(--muted);
+  font-size: 17px; font-weight: 600; font-style: italic;
+}
 .board-settings {
   display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px 20px; margin-bottom: 14px; padding: 12px 14px;
   border: 2px dashed var(--line); border-radius: 16px; background: #fffaf0;
@@ -572,7 +582,7 @@ button.board-item:active { transform: translateY(1px); }
 .board-sym svg { display: block; width: 100%; height: 100%; }
 .board-item.is-unknown .board-sym { color: #6f6656; }
 .board-label { font-size: clamp(16px, 2.2vw, 24px); font-weight: 700; line-height: 1.15; text-align: center; overflow-wrap: anywhere; }
-.board-item.speaking {
+.board-item.is-chosen {
   border-color: var(--warm) !important; background: var(--warm-soft) !important;
   box-shadow: 0 0 0 4px rgba(229, 154, 47, .4); transform: scale(1.03);
 }
@@ -758,7 +768,7 @@ button.pain-btn:hover { border-color: var(--accent); }
 /* ---------------------------------------------------------------- preferences */
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; transition-duration: .01ms !important; scroll-behavior: auto !important; }
-  .cell.speaking { transform: none; }
+  .board-item.is-chosen { transform: none; }
   /* the exit ring is progress feedback, not decoration: keep it */
   .kid.holding .kid-exit-ring::after { transition-duration: 2s !important; }
 }
@@ -769,8 +779,8 @@ button.pain-btn:hover { border-color: var(--accent); }
 }
 @media (forced-colors: active) {
   .btn, .cell, .pick, .pop-switch, .sentence-input, .board-item, .pain-btn, .dict-cell { border: 2px solid ButtonText; }
-  .board-item.speaking, .pain-btn.is-selected { outline: 4px solid Highlight; }
-  .cell.speaking { outline: 4px solid Highlight; }
+  .board-item.is-chosen, .board-prefix.is-chosen, .kid-sentence.is-chosen, .pain-btn.is-selected { outline: 4px solid Highlight; }
+  .say-banner { border-color: CanvasText; }
   .pop-toggle[aria-pressed="true"] .pop-switch { background: Highlight; }
   .role-mark, .role-implied, .role-swatch { color: CanvasText; border-color: CanvasText; }
 }

@@ -1,5 +1,5 @@
 // Notebook editor UI: top bar, pages list, the page sheet with its sentences,
-// live symbol strips, speech, menu commands. Sub-features live in sibling
+// live symbol strips, menu commands. Sub-features live in sibling
 // modules (popover, picker, dialogs, kid mode, print, board and pain pages, dictionary).
 import { makeH, debounce, downloadText, readFileText, setCaret } from './dom.js';
 import { icon } from './icons.js';
@@ -51,7 +51,6 @@ function shellMarkup() {
     </div>
     <span class="save-status" data-ref="status" role="status" aria-live="polite"></span>
     <div class="top-actions">
-      <button class="btn" type="button" data-ref="readPageBtn">${icon('speaker')}<span>Leggi pagina</span></button>
       <button class="btn" type="button" data-ref="symbolsBtn" aria-pressed="false" aria-controls="picker">${icon('grid')}<span>Simboli</span></button>
       <button class="btn btn-roles" type="button" data-ref="rolesBtn" aria-pressed="false" title="Analisi logica: soggetto, predicato e complementi">${icon('roles')}<span>Analisi logica</span></button>
       <button class="btn btn-kid" type="button" data-ref="kidBtn">${icon('child')}<span>Modalità bambino</span></button>
@@ -103,9 +102,9 @@ function posStyle(doc) {
 
 /**
  * Mount the app into `root`.
- * deps: { store, lexicon, registry: {ALL, CATEGORIES, BY_ID}, speech }
+ * deps: { store, lexicon, registry: {ALL, CATEGORIES, BY_ID}, protection }
  */
-export function createApp(root, { store, lexicon, registry, speech = null, protection = null }) {
+export function createApp(root, { store, lexicon, registry, protection = null }) {
   const doc = root.ownerDocument;
   const win = doc.defaultView;
   const h = makeH(doc);
@@ -116,11 +115,11 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
   const els = {};
   for (const el of root.querySelectorAll('[data-ref]')) els[el.dataset.ref] = el;
 
-  const state = { pageId: null, lastFocus: null, cells: new Map(), readingPage: false };
+  const state = { pageId: null, lastFocus: null, cells: new Map() };
   const pending = new Map(); // sid → timer (typing debounce)
 
   const ctx = {
-    doc, win, h, root, els, store, lexicon, registry, speech, protection, state,
+    doc, win, h, root, els, store, lexicon, registry, protection, state,
     byId: registry.BY_ID || new Map(),
     pageId: () => state.pageId,
     settings: () => store.current.settings,
@@ -229,7 +228,6 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
           autocomplete: 'off', autocapitalize: 'sentences', spellcheck: 'true', lang: 'it', maxlength: '2000', enterkeyhint: 'enter',
         }),
         h('div', { class: 'sentence-tools' },
-          toolBtn('speak', 'speaker', `Leggi la frase ${i + 1}`),
           toolBtn('up', 'up', `Sposta la frase ${i + 1} più in alto`, 'act', i === 0),
           toolBtn('down', 'down', `Sposta la frase ${i + 1} più in basso`, 'act', i === total - 1),
           toolBtn('delete', 'trash', `Elimina la frase ${i + 1}`))));
@@ -283,7 +281,6 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
     const isText = type === 'sentences';
     els.sentences.hidden = !isText;
     els.addSentenceBtn.hidden = !isText;
-    els.readPageBtn.hidden = !isText;
     els.pageBody.hidden = isText;
     if (isText) { els.pageBody.replaceChildren(); renderSentences(); return; }
     els.sentences.replaceChildren();
@@ -447,83 +444,13 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
     if (!tool) return;
     const sid = tool.closest('li[data-sid]').dataset.sid;
     const act = tool.dataset.act;
-    if (act === 'speak') speakSentence(sid);
-    else if (act === 'up' || act === 'down') {
+    if (act === 'up' || act === 'down') {
       flushPending(sid);
       moveSentence(sid, act === 'up' ? -1 : 1, () => {
         const b = liFor(sid).querySelector(`[data-act="${act}"]`);
         (b && !b.disabled ? b : inputFor(sid)).focus();
       });
     } else if (act === 'delete') deleteSentence(sid, { pointer: e.detail > 0 });
-  }
-
-  // ------------------------------------------------------------ speech
-  function speechOptions() {
-    const s = ctx.settings();
-    return { rate: s.speechRate, voiceURI: s.voice };
-  }
-
-  /** Speak `text`. Any speech the page reader did not start stops the page reading first. */
-  function speakSentenceText(text, { fromReader = false, ...opts } = {}) {
-    if (!fromReader) stopReading();
-    if (!speech || !speech.available) {
-      toast('La lettura ad alta voce non è disponibile su questo dispositivo.', { kind: 'warn' });
-      if (opts.onEnd) opts.onEnd();
-      return false;
-    }
-    return speech.speak(text, { ...speechOptions(), ...opts });
-  }
-
-  function speakSentence(sid, { onEnd, fromReader = false } = {}) {
-    flushPending(sid);
-    const s = store.sentence(state.pageId, sid);
-    const li = liFor(sid);
-    if (!s || !li || !s.text.trim()) { if (onEnd) onEnd(); return false; }
-    const cells = (state.cells.get(sid) || cellsFor(sid)).filter(c => c.kind !== 'punct');
-    const clear = () => { for (const el of li.querySelectorAll('.cell.speaking')) el.classList.remove('speaking'); };
-    li.classList.add('is-speaking');
-    return speakSentenceText(s.text, {
-      fromReader,
-      words: cells.map(c => ({ start: c.start, end: c.end })),
-      onWord: i => {
-        clear();
-        const c = cells[i];
-        const el = c && li.isConnected && li.querySelector(`.cell[data-index="${c.index}"]`);
-        if (el) el.classList.add('speaking');
-      },
-      onEnd: () => { clear(); li.classList.remove('is-speaking'); if (onEnd) onEnd(); },
-    });
-  }
-
-  // Every page reading has its own run number: a stale onEnd of an earlier run (fired
-  // when another speech cancels the utterance) can never resume the reading.
-  let readRun = 0;
-  function setReading(on) {
-    if (!on) readRun++;
-    state.readingPage = on;
-    els.readPageBtn.innerHTML = on ? `${icon('stop')}<span>Ferma</span>` : `${icon('speaker')}<span>Leggi pagina</span>`;
-    els.readPageBtn.setAttribute('aria-pressed', on ? 'true' : 'false');
-  }
-
-  function stopReading() {
-    if (state.readingPage) setReading(false);
-  }
-
-  function readPage() {
-    if (state.readingPage) { setReading(false); if (speech) speech.stop(); return; }
-    const list = page().sentences.filter(s => s.text.trim()).map(s => s.id);
-    if (!list.length) { toast('Questa pagina non ha ancora frasi.'); return; }
-    setReading(true);
-    const run = readRun;
-    let i = 0;
-    const next = () => {
-      if (run !== readRun || !state.readingPage) return;
-      if (i >= list.length) { setReading(false); return; }
-      const sid = list[i++];
-      const ok = speakSentence(sid, { fromReader: true, onEnd: () => setTimeout(next, 350) });
-      if (!ok && run === readRun) setReading(false);
-    };
-    next();
   }
 
   // ------------------------------------------------------------ picker insertion
@@ -582,8 +509,6 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
     flushPending();
     if (ctx.popover) ctx.popover.close(false);
     if (ctx.picker) ctx.picker.resetMode();
-    setReading(false);
-    if (speech) speech.stop();
     state.pageId = id;
     state.lastFocus = null;
     renderPages();
@@ -764,8 +689,6 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
         case 'dictionary':
           if (ctx.popover) ctx.popover.close(false);
           if (ctx.picker) ctx.picker.close(false);
-          setReading(false);
-          if (speech) speech.stop();
           ctx.dictionary.open();
           break;
         case 'settings':
@@ -883,7 +806,6 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
   els.menu.addEventListener('click', e => { const b = e.target.closest('[data-cmd]'); if (b) runCommand(b.dataset.cmd); });
   els.fileInput.addEventListener('change', onFileChosen);
 
-  els.readPageBtn.addEventListener('click', readPage);
   els.rolesBtn.addEventListener('click', () => {
     flushPending();
     if (ctx.popover) ctx.popover.close(false);
@@ -898,8 +820,6 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
   els.kidBtn.addEventListener('click', () => {
     flushPending();
     if (ctx.popover) ctx.popover.close(false);
-    setReading(false);
-    if (speech) speech.stop();
     ctx.kid.enter();
   });
 
@@ -913,9 +833,7 @@ export function createApp(root, { store, lexicon, registry, speech = null, prote
 
   Object.assign(ctx, {
     toast, announce, cellsFor, cellsForSentence, stripChildren, cellEl, liFor, flushPending, renderStrip,
-    afterSentenceChange, insertLemma, insertEntry, addPage, selectPage, speakSentenceText,
-    speakText: text => speakSentenceText(text),
-    renderAll, runCommand,
+    afterSentenceChange, insertLemma, insertEntry, addPage, selectPage, renderAll, runCommand,
   });
   ctx.actions = createCellActions(ctx);
   ctx.popover = createPopover(ctx);

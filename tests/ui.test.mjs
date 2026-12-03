@@ -8,28 +8,15 @@ import { lexicon, REGISTRY } from './fixtures/mock-lexicon.mjs';
 
 const wait = (ms = TYPE_DEBOUNCE + 30) => new Promise(r => setTimeout(r, ms));
 
-function fakeSpeech() {
-  const spoken = [];
-  return {
-    spoken,
-    available: true,
-    voices: () => [],
-    onVoicesChanged() {},
-    speak(text, opts = {}) { spoken.push(text); if (opts.onWord) opts.onWord(0); if (opts.onEnd) opts.onEnd(); return true; },
-    stop() {},
-  };
-}
-
 async function mount(t) {
   const win = new Window({ url: 'http://localhost/', width: 1280, height: 900 });
   const doc = win.document;
   doc.body.innerHTML = '<div id="app"></div>';
   const store = new Store({ storage: memoryStorage(), debounceMs: 5 });
   store.init();
-  const speech = fakeSpeech();
-  const app = createApp(doc.getElementById('app'), { store, lexicon, registry: REGISTRY, speech });
+  const app = createApp(doc.getElementById('app'), { store, lexicon, registry: REGISTRY });
   t.after(async () => { store.flush(); await win.happyDOM.abort(); win.close(); });
-  return { win, doc, app, store, speech };
+  return { win, doc, app, store };
 }
 
 const firstLi = doc => doc.querySelector('.sentence');
@@ -154,12 +141,12 @@ test('keyboard: Enter splits into a new sentence, Backspace on empty deletes, ar
   assert.equal(page.sentences[1].text, 'Fame');
 });
 
-test('sentence tools: read aloud, move, delete with undo', async t => {
-  const { doc, store, speech } = await mount(t);
+test('sentence tools: move, delete with undo', async t => {
+  const { doc, store } = await mount(t);
   const page = store.current.pages[0];
   const firstText = page.sentences[0].text;
-  firstLi(doc).querySelector('[data-act="speak"]').click();
-  assert.deepEqual(speech.spoken, [firstText]);
+  assert.deepEqual([...firstLi(doc).querySelectorAll('.sentence-tools [data-act]')].map(b => b.dataset.act), ['up', 'down', 'delete']);
+  assert.deepEqual([...doc.querySelectorAll('.top-actions > button')].map(b => b.dataset.ref), ['symbolsBtn', 'rolesBtn', 'kidBtn']);
   firstLi(doc).querySelector('[data-act="down"]').click();
   assert.equal(page.sentences[1].text, firstText);
   const n = page.sentences.length;
@@ -238,6 +225,7 @@ test('settings dialog applies changes live', async t => {
   xl.dispatchEvent(new win.Event('change', { bubbles: true }));
   assert.equal(store.current.settings.symbolSize, 'XL');
   assert.equal(doc.getElementById('app').dataset.size, 'XL');
+  assert.equal(dlg.querySelectorAll('input[type="range"], select').length, 0, 'no slider or drop-down: only the visual settings are left');
   const hide = dlg.querySelector('input[name="showFunctionWords"][value="false"]');
   hide.checked = true;
   hide.dispatchEvent(new win.Event('change', { bubbles: true }));
@@ -251,8 +239,8 @@ test('settings dialog applies changes live', async t => {
   assert.equal(doc.querySelector('dialog.dlg'), null);
 });
 
-test('child mode: big view, tap reads aloud, Escape exits', async t => {
-  const { win, doc, speech } = await mount(t);
+test('child mode: big view, a tapped sentence is highlighted, Escape exits', async t => {
+  const { win, doc, store } = await mount(t);
   doc.querySelector('[data-ref="kidBtn"]').click();
   const kid = doc.querySelector('.kid');
   assert.ok(kid);
@@ -261,7 +249,13 @@ test('child mode: big view, tap reads aloud, Escape exits', async t => {
   assert.ok(sentences.length > 3);
   assert.equal(kid.querySelectorAll('input').length, 0, 'only sentences, no editing');
   sentences[0].click();
-  assert.equal(speech.spoken.length, 1);
+  assert.ok(sentences[0].classList.contains('is-chosen'), 'the tapped sentence is highlighted');
+  assert.equal(sentences[0].getAttribute('aria-current'), 'true');
+  sentences[2].click();
+  assert.ok(sentences[2].classList.contains('is-chosen'));
+  assert.equal(sentences[2].getAttribute('aria-current'), 'true');
+  assert.equal(kid.querySelectorAll('.kid-sentence.is-chosen, .kid-sentence[aria-current]').length, 1, 'one sentence at a time');
+  assert.equal(sentences[2].getAttribute('aria-label'), store.current.pages[0].sentences.filter(s => s.text.trim())[2].text);
   kid.querySelector('[data-go="1"]').click();
   assert.equal(kid.querySelector('.kid-pageno').textContent, '2 / 6');
   key(win, kid, 'Escape');
@@ -285,84 +279,7 @@ test('print builds one A4 section per page with title and child name', async t =
 
 // ---------------------------------------------------------------- review fixes
 
-/** Window-like object with a fake speechSynthesis: each utterance lasts `ms`; cancel() fires
- *  onerror asynchronously (like Chrome) unless `silentCancel`, which fires nothing (like some engines). */
-function fakeSynthWin({ ms = 60, silentCancel = false } = {}) {
-  const log = [];
-  let active = null, queue = [];
-  const next = () => {
-    const u = queue.shift();
-    if (!u) return;
-    active = u;
-    log.push(u.text);
-    if (u.onstart) u.onstart();
-    u._t = setTimeout(() => { active = null; if (u.onend) u.onend(); next(); }, ms);
-  };
-  const speechSynthesis = {
-    getVoices: () => [], addEventListener() {},
-    speak(u) { queue.push(u); if (!active) next(); },
-    cancel() {
-      const a = active, q = queue;
-      active = null; queue = [];
-      if (a) clearTimeout(a._t);
-      if (silentCancel) return;
-      for (const u of [a, ...q].filter(Boolean)) setTimeout(() => u.onerror && u.onerror({ error: 'interrupted' }), 5);
-    },
-  };
-  class SpeechSynthesisUtterance { constructor(text) { this.text = text; } }
-  return { log, speechSynthesis, SpeechSynthesisUtterance };
-}
-
-async function mountWithSpeech(t, synthOpts) {
-  const { createSpeech } = await import('../js/notebook/speech.js');
-  const fake = fakeSynthWin(synthOpts);
-  const win = new Window({ url: 'http://localhost/', width: 1280, height: 900 });
-  const doc = win.document;
-  doc.body.innerHTML = '<div id="app"></div>';
-  const store = new Store({ storage: memoryStorage(), debounceMs: 5 });
-  store.init();
-  const app = createApp(doc.getElementById('app'), { store, lexicon, registry: REGISTRY, speech: createSpeech(fake) });
-  t.after(async () => { store.flush(); await win.happyDOM.abort(); win.close(); });
-  return { win, doc, app, store, log: fake.log };
-}
-
 const tap = (win, el) => el.dispatchEvent(new win.MouseEvent('click', { bubbles: true, cancelable: true, detail: 1 }));
-
-test('page reading stops for good when another sentence is spoken or child mode opens', async t => {
-  const { doc, store, log } = await mountWithSpeech(t, { ms: 60 });
-  const texts = store.current.pages[0].sentences.map(s => s.text).filter(s => s.trim());
-  const readBtn = doc.querySelector('[data-ref="readPageBtn"]');
-  readBtn.click();
-  await wait(20);
-  doc.querySelectorAll('.sentence')[3].querySelector('[data-act="speak"]').click();
-  assert.equal(readBtn.getAttribute('aria-pressed'), 'false', 'the page reader is off');
-  await wait(600);
-  assert.deepEqual(log, [texts[0], texts[3]], 'the page reading never resumes');
-
-  readBtn.click();
-  await wait(20);
-  assert.equal(readBtn.getAttribute('aria-pressed'), 'true');
-  doc.querySelector('[data-ref="kidBtn"]').click();
-  assert.equal(readBtn.getAttribute('aria-pressed'), 'false', 'child mode stops the page reading');
-  const n = log.length;
-  await wait(400);
-  assert.equal(log.length, n, 'nothing else is read');
-});
-
-test('speech.stop() ends the session even when the engine fires no event', async () => {
-  const { createSpeech } = await import('../js/notebook/speech.js');
-  const speech = createSpeech(fakeSynthWin({ ms: 10000, silentCancel: true }));
-  const words = [];
-  let ended = 0;
-  speech.speak('Ciao mamma', { words: [{ start: 0, end: 4 }, { start: 5, end: 10 }], onWord: i => words.push(i), onEnd: () => ended++ });
-  assert.equal(speech.speaking, true);
-  speech.stop();
-  assert.equal(ended, 1);
-  assert.equal(words.at(-1), -1, 'highlight removed');
-  assert.equal(speech.speaking, false);
-  speech.stop();
-  assert.equal(ended, 1, 'finish runs once');
-});
 
 test('pages drawer: close button and backdrop close it without choosing a page', async t => {
   const { win, doc } = await mount(t);

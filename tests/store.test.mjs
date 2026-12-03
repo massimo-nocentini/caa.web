@@ -108,14 +108,19 @@ test('sentences: add, move, delete/restore, overrides', () => {
   assert.deepEqual(s.overrides, { 'fame#0': { negated: true } });
 });
 
-test('settings are validated', () => {
+test('settings are validated; unknown keys (e.g. options of older versions) are dropped', () => {
   const { store } = make();
   store.init();
-  const s = store.updateSettings({ symbolSize: 'XL', speechRate: 9, font: 'gotico', posColor: false });
+  const s = store.updateSettings({ symbolSize: 'XL', font: 'gotico', posColor: false, oldOption: 9 });
   assert.equal(s.symbolSize, 'XL');
-  assert.equal(s.speechRate, DEFAULT_SETTINGS.speechRate);
   assert.equal(s.font, DEFAULT_SETTINGS.font);
   assert.equal(s.posColor, false);
+  assert.deepEqual(Object.keys(s).sort(), Object.keys(DEFAULT_SETTINGS).sort());
+  // a notebook saved by an older version, with settings this version no longer has, still loads
+  const data = JSON.parse(store.exportCurrent().text);
+  data.notebook.settings = { ...data.notebook.settings, symbolSize: 'L', oldOption: 1.2, oldName: 'x' };
+  const nb = store.importText(JSON.stringify(data));
+  assert.deepEqual(nb.settings, { ...DEFAULT_SETTINGS, symbolSize: 'L', posColor: false });
 });
 
 test('multiple notebooks: create, duplicate, open, remove', () => {

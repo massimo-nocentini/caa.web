@@ -103,7 +103,6 @@ export function createPopover(ctx) {
         ctx.picker.open({ mode: 'replace', sid, key: cell.key, label: cell.label, pointer: e.detail > 0 ? true : undefined });
         return;
       }
-      case 'speak': ctx.speakText(cell.label.replace(/[.,;:!?…]+$/, '')); return;
       default: return;
     }
     follow(key, act === 'tense' ? `[data-act="tense"][data-tense="${btn.dataset.tense}"]` : `[data-act="${act}"]`);
@@ -121,7 +120,6 @@ export function createPopover(ctx) {
     const sub = e ? `Simbolo: ${e.lemma}` : cell.textOnly ? 'Solo testo' : 'Questa parola non ha ancora un simbolo';
     const head = h('div', { class: 'pop-head' }, preview,
       h('div', { class: 'pop-title' }, h('strong', { text: cell.label }), h('span', { class: 'muted', text: sub })),
-      h('button', { type: 'button', class: 'btn icon-btn', 'aria-label': 'Ascolta la parola', html: icon('speaker'), dataset: { act: 'speak' } }),
       h('button', { type: 'button', class: 'btn icon-btn', 'aria-label': 'Chiudi', html: icon('close'), dataset: { act: 'close' } }));
 
     const sections = [];

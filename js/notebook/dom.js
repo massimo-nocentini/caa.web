@@ -80,3 +80,31 @@ export function prefersReducedMotion(win) {
 export function setCaret(input, pos) {
   try { input.setSelectionRange(pos, pos); } catch { /* ignore */ }
 }
+
+/**
+ * Message banner of boards and the pain scale: the phrase the child chose, in large
+ * text, so the communication partner can read it. A polite live region, so screen
+ * readers announce it too. Shows `hint` while nothing is chosen.
+ */
+export function messageBanner(h, hint, text = '') {
+  const el = h('p', { class: 'say-banner', 'aria-live': 'polite', 'aria-atomic': 'true', dataset: { hint } });
+  showMessage(el, text);
+  return el;
+}
+
+/** Put `text` in a banner made by messageBanner() (empty → back to its hint). */
+export function showMessage(el, text) {
+  if (!el) return;
+  el.classList.toggle('is-empty', !text);
+  el.textContent = text || el.dataset.hint || '';
+}
+
+/** Mark `chosen` among the `selector` elements of `root` (class is-chosen + aria-current); null clears. */
+export function markChosen(root, selector, chosen) {
+  for (const el of root.querySelectorAll(selector)) {
+    const on = el === chosen;
+    el.classList.toggle('is-chosen', on);
+    if (on) el.setAttribute('aria-current', 'true');
+    else el.removeAttribute('aria-current');
+  }
+}

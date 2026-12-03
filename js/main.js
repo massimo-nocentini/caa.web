@@ -3,7 +3,6 @@
 // Italian message instead of a blank page.
 import { Store } from './notebook/store.js';
 import { createApp } from './notebook/ui.js';
-import { createSpeech } from './notebook/speech.js';
 import { buildFallbackLexicon } from './notebook/fallback-lexicon.js';
 import { openDurableStorage, storageProtection } from './notebook/idb.js';
 
@@ -86,8 +85,7 @@ async function boot() {
     store = await openStore();
     store.init();
     const protection = storageProtection(navigator);
-    const speech = createSpeech(window);
-    const app = createApp(root, { store, lexicon, registry, speech, protection });
+    const app = createApp(root, { store, lexicon, registry, protection });
     protectOnFirstEdit(store, protection);
     if (!symbolsOk) app.toast('Non sono riuscito a caricare i simboli: le parole appariranno senza disegni.', { kind: 'warn', timeout: 9000 });
     if (!store.persistent) app.toast('Attenzione: questo browser non permette di salvare. Esporta il quaderno prima di chiudere.', { kind: 'warn', timeout: 12000 });

@@ -1,5 +1,5 @@
 // Board ("Tabella") and pain scale ("Scala del dolore") pages in the editor, child mode
-// and print (happy-dom, mock lexicon + mock symbols, fake speech).
+// and print (happy-dom, mock lexicon + mock symbols).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { Window } from 'happy-dom';
@@ -9,24 +9,15 @@ import { lexicon, REGISTRY } from './fixtures/mock-lexicon.mjs';
 
 const wait = (ms = 20) => new Promise(r => setTimeout(r, ms));
 
-function fakeSpeech() {
-  const spoken = [];
-  return {
-    spoken, available: true, voices: () => [], onVoicesChanged() {}, stop() {},
-    speak(text, opts = {}) { spoken.push(text); if (opts.onEnd) opts.onEnd(); return true; },
-  };
-}
-
 async function mount(t) {
   const win = new Window({ url: 'http://localhost/', width: 1280, height: 900 });
   const doc = win.document;
   doc.body.innerHTML = '<div id="app"></div>';
   const store = new Store({ storage: memoryStorage(), debounceMs: 5 });
   store.init();
-  const speech = fakeSpeech();
-  const app = createApp(doc.getElementById('app'), { store, lexicon, registry: REGISTRY, speech });
+  const app = createApp(doc.getElementById('app'), { store, lexicon, registry: REGISTRY });
   t.after(async () => { store.flush(); await win.happyDOM.abort(); win.close(); });
-  return { win, doc, app, store, speech };
+  return { win, doc, app, store };
 }
 
 const key = (win, el, k) => el.dispatchEvent(new win.KeyboardEvent('keydown', { key: k, bubbles: true, cancelable: true }));
@@ -36,6 +27,13 @@ function openPage(doc, store, type) {
   const p = pageOf(store, type);
   [...doc.querySelectorAll('.page-item')].find(li => li.dataset.pid === p.id).querySelector('.page-open').click();
   return p;
+}
+/** The message banner (large phrase for the communication partner, polite live region). */
+function banner(root) {
+  const el = root.querySelector('.say-banner');
+  assert.ok(el, 'message banner');
+  assert.equal(el.getAttribute('aria-live'), 'polite');
+  return el;
 }
 const undoToast = doc => [...doc.querySelectorAll('.toast button')].find(b => b.textContent === 'Annulla');
 
@@ -48,11 +46,10 @@ test('page list shows an icon (and a spoken name) for each page type', async t =
   assert.match(items[5].querySelector('.page-open').textContent, /\(scala del dolore\)/);
 });
 
-test('board page: big grid of symbols; a tap reads the phrase and highlights the cell', async t => {
-  const { win, doc, store, speech } = await mount(t);
+test('board page: big grid of symbols; a tap highlights the cell and shows the phrase in the banner', async t => {
+  const { win, doc, store } = await mount(t);
   const p = openPage(doc, store, 'board');
   assert.equal(doc.querySelector('[data-ref="sentences"]').hidden, true, 'no sentences on a board page');
-  assert.equal(doc.querySelector('[data-ref="readPageBtn"]').hidden, true);
   const grid = doc.querySelector('.page-body .board-grid');
   assert.ok(grid);
   assert.equal(grid.dataset.cols, '4');
@@ -63,11 +60,20 @@ test('board page: big grid of symbols; a tap reads the phrase and highlights the
   assert.ok(acqua.querySelector('svg.sym'));
   assert.ok(grid.querySelector('.board-item.is-unknown'), 'symbols missing from this registry get a placeholder');
   assert.match(acqua.getAttribute('aria-label'), /Ho bisogno dell'acqua/);
+  const msg = banner(doc.querySelector('.page-body'));
+  assert.ok(msg.classList.contains('is-empty'), 'a hint until something is tapped');
+  assert.equal(msg.textContent, 'Tocca un simbolo: la frase compare qui.');
   acqua.click();
-  assert.deepEqual(speech.spoken, ["Ho bisogno dell'acqua"]);
-  assert.ok(acqua.classList.contains('speaking'), 'the cell lights up');
-  doc.querySelector('.board-prefix').click();
-  assert.equal(speech.spoken.at(-1), 'Ho bisogno di');
+  assert.equal(msg.textContent, "Ho bisogno dell'acqua", 'the phrase, in large text');
+  assert.ok(!msg.classList.contains('is-empty'));
+  assert.ok(acqua.classList.contains('is-chosen'), 'the cell lights up');
+  assert.equal(acqua.getAttribute('aria-current'), 'true');
+  const prefixChip = doc.querySelector('.board-prefix');
+  prefixChip.click();
+  assert.equal(msg.textContent, 'Ho bisogno di…');
+  assert.ok(prefixChip.classList.contains('is-chosen'));
+  assert.ok(!acqua.classList.contains('is-chosen'), 'one choice at a time');
+  assert.equal(acqua.getAttribute('aria-current'), null);
   // keyboard: arrows move between cells
   cells[0].focus();
   key(win, cells[0], 'ArrowRight');
@@ -79,7 +85,7 @@ test('board page: big grid of symbols; a tap reads the phrase and highlights the
 });
 
 test('board edit mode: move, edit word and phrase, remove with undo, prefix and columns', async t => {
-  const { win, doc, store, speech } = await mount(t);
+  const { win, doc, store } = await mount(t);
   const p = openPage(doc, store, 'board');
   const items = p.board.items;
   const ids = items.map(i => i.id);
@@ -101,6 +107,7 @@ test('board edit mode: move, edit word and phrase, remove with undo, prefix and 
   const dlg = doc.querySelector('dialog.dlg');
   assert.ok(dlg, 'edit dialog');
   const [label, say] = dlg.querySelectorAll('input[type="text"]');
+  assert.equal(dlg.querySelector(`label[for="${say.id}"]`).textContent, 'Frase mostrata (vuota = automatica)');
   assert.equal(label.value, 'acqua');
   assert.equal(say.placeholder, "Ho bisogno dell'acqua", 'the automatic phrase is shown');
   label.value = 'acqua fresca';
@@ -111,7 +118,7 @@ test('board edit mode: move, edit word and phrase, remove with undo, prefix and 
   assert.equal(it.label, 'acqua fresca');
   assert.equal(it.say, 'Posso avere un bicchiere d’acqua?');
   [...doc.querySelectorAll('button.board-item')].find(b => b.dataset.iid === ids[0]).click();
-  assert.equal(speech.spoken.at(-1), 'Posso avere un bicchiere d’acqua?');
+  assert.equal(banner(doc).textContent, 'Posso avere un bicchiere d’acqua?');
 
   const n = p.board.items.length;
   tool(ids[2], 'remove').click();
@@ -128,10 +135,13 @@ test('board edit mode: move, edit word and phrase, remove with undo, prefix and 
   assert.equal(p.board.prefix, 'Mi piace');
   assert.equal(doc.activeElement === prefix || prefix.isConnected, true, 'the field is not rebuilt while typing');
   assert.match(doc.querySelector('.board-prefix-text').textContent, /^Mi piace…$/);
+  assert.equal(banner(doc).textContent, 'Posso avere un bicchiere d’acqua?', 'the chosen phrase stays while editing');
   const palla = store.addBoardItem(p.id, { entryId: 'palla', label: 'palla' });
   doc.querySelector('.board-edit-toggle').click(); // redraw (leave edit mode)
-  [...doc.querySelectorAll('button.board-item')].find(b => b.dataset.iid === palla.id).click();
-  assert.equal(speech.spoken.at(-1), 'Mi piace la palla');
+  const pallaCell = [...doc.querySelectorAll('button.board-item')].find(b => b.dataset.iid === palla.id);
+  pallaCell.click();
+  assert.equal(banner(doc).textContent, 'Mi piace la palla');
+  assert.ok(pallaCell.classList.contains('is-chosen'));
 
   doc.querySelector('.board-edit-toggle').click();
   const six = doc.querySelector('.board-cols input[value="6"]');
@@ -216,8 +226,8 @@ test('"Nuova pagina" asks the type; board templates skip symbols missing from th
   assert.equal(store.current.pages.length, n);
 });
 
-test('pain page: 0–10 scale with faces, tap reads, «Segna» logs with undo, diary list and chart', async t => {
-  const { doc, store, speech } = await mount(t);
+test('pain page: 0–10 scale with faces, tap shows the phrase, «Segna» logs with undo, diary list and chart', async t => {
+  const { doc, store } = await mount(t);
   const p = openPage(doc, store, 'pain');
   const view = doc.querySelector('.page-body .pain-view');
   assert.match(view.querySelector('.pain-disclaimer').textContent, /non sostituisce la valutazione del personale sanitario/);
@@ -230,8 +240,11 @@ test('pain page: 0–10 scale with faces, tap reads, «Segna» logs with undo, d
   assert.ok(mark.disabled, 'nothing to log before choosing');
   assert.ok(view.querySelector('.pain-empty'));
 
+  const msg = banner(view);
+  assert.equal(msg.textContent, 'Tocca un numero: la frase compare qui.');
   btns[6].click();
-  assert.equal(speech.spoken.at(-1), 'Il mio dolore è 6: ancora di più.');
+  assert.equal(msg.textContent, 'Il mio dolore è 6: ancora di più.');
+  assert.ok(!msg.classList.contains('is-empty'));
   assert.equal(btns[6].getAttribute('aria-pressed'), 'true');
   assert.ok(btns[6].classList.contains('is-selected'));
   assert.equal(btns[5].getAttribute('aria-pressed'), 'false');
@@ -250,6 +263,7 @@ test('pain page: 0–10 scale with faces, tap reads, «Segna» logs with undo, d
   assert.ok(rows[0].querySelector('.pain-mini svg'));
   assert.ok(doc.querySelector('.pain-chart svg'), 'chart of the last 24 hours');
   assert.ok(doc.querySelector('.pain-mark').disabled, 'the choice is reset after logging');
+  assert.ok(banner(doc).classList.contains('is-empty'), 'and so is the banner');
 
   undoToast(doc).click();
   assert.equal(p.pain.log.length, 0, 'undo removes it');
@@ -267,8 +281,8 @@ test('pain page: 0–10 scale with faces, tap reads, «Segna» logs with undo, d
   assert.deepEqual(p.pain.log.map(e => e.value), [2, 8]);
 });
 
-test('child mode: board cells and pain scale read aloud; nothing is edited or logged', async t => {
-  const { win, doc, store, speech } = await mount(t);
+test('child mode: board cells and pain scale show their phrase in the banner; nothing is edited or logged', async t => {
+  const { win, doc, store } = await mount(t);
   const board = openPage(doc, store, 'board');
   doc.querySelector('[data-ref="kidBtn"]').click();
   const kid = doc.querySelector('.kid');
@@ -277,14 +291,21 @@ test('child mode: board cells and pain scale read aloud; nothing is edited or lo
   assert.equal(cells.length, board.board.items.length);
   assert.ok(doc.activeElement === cells[0], 'focus on the first cell');
   assert.equal(kid.querySelectorAll('input, .board-tools, .board-edit-toggle').length, 0, 'no editing');
+  const msg = banner(kid);
+  assert.ok(msg.compareDocumentPosition(kid.querySelector('.kid-board')) & 4, 'the banner is above the grid');
   cells[0].click();
-  assert.equal(speech.spoken.at(-1), "Ho bisogno dell'acqua");
+  assert.equal(msg.textContent, "Ho bisogno dell'acqua");
+  assert.ok(cells[0].classList.contains('is-chosen'));
+  assert.equal(cells[0].getAttribute('aria-current'), 'true');
+  cells[1].click();
+  assert.ok(!cells[0].classList.contains('is-chosen'));
+  assert.ok(cells[1].classList.contains('is-chosen'));
   kid.querySelector('[data-go="1"]').click();
   const pain = pageOf(store, 'pain');
   const btns = kid.querySelectorAll('button.pain-btn');
   assert.equal(btns.length, 11);
   btns[10].click();
-  assert.equal(speech.spoken.at(-1), 'Il mio dolore è 10: il più forte che ci sia.');
+  assert.equal(banner(kid).textContent, 'Il mio dolore è 10: il più forte che ci sia.');
   assert.equal(btns[10].getAttribute('aria-pressed'), 'true');
   assert.equal(pain.pain.log.length, 0, 'child mode never writes the diary');
   key(win, kid, 'Escape');

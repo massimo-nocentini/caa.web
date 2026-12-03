@@ -18,8 +18,6 @@ export const DEFAULT_SETTINGS = Object.freeze({
   articleSymbols: true,
   logicalAnalysis: false,
   font: 'stampatello',
-  speechRate: 0.9,
-  voice: '',
 });
 
 /** Italian error raised by import/validation; `message` is shown to the user. */
@@ -180,9 +178,6 @@ function cleanSettings(s) {
   if (typeof s.articleSymbols === 'boolean') out.articleSymbols = s.articleSymbols;
   if (typeof s.logicalAnalysis === 'boolean') out.logicalAnalysis = s.logicalAnalysis;
   if (s.font === 'stampatello' || s.font === 'normale') out.font = s.font;
-  const r = Number(s.speechRate);
-  if (Number.isFinite(r) && r >= 0.3 && r <= 2) out.speechRate = r;
-  if (typeof s.voice === 'string') out.voice = s.voice.slice(0, 200);
   return out;
 }
 
