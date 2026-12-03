@@ -1,6 +1,6 @@
 // Notebook editor UI: top bar, pages list, the page sheet with its sentences,
 // live symbol strips, menu commands. Sub-features live in sibling
-// modules (popover, picker, dialogs, kid mode, print, board and pain pages, dictionary).
+// modules (popover, picker, dialogs, kid mode, print, board and pain pages, dictionary, info page).
 import { makeH, debounce, downloadText, readFileText, setCaret } from './dom.js';
 import { icon } from './icons.js';
 import { buildCells, insertWord } from './cells.js';
@@ -17,6 +17,7 @@ import { pageType } from './store.js';
 import { createBoardView } from './board.js';
 import { createPainView } from './pain-page.js';
 import { createDictionary } from './dictionary.js';
+import { createInfo } from './info.js';
 import { BOARD_TEMPLATES } from './templates.js';
 
 export const TYPE_DEBOUNCE = 50;
@@ -34,6 +35,7 @@ const MENU = [
   ['print', 'print', 'Stampa'],
   ['dictionary', 'book', 'Dizionario dei simboli'],
   ['settings', 'gear', 'Impostazioni'],
+  ['info', 'info', 'Informazioni'],
 ];
 
 function shellMarkup() {
@@ -691,6 +693,11 @@ export function createApp(root, { store, lexicon, registry, protection = null })
           if (ctx.picker) ctx.picker.close(false);
           ctx.dictionary.open();
           break;
+        case 'info':
+          if (ctx.popover) ctx.popover.close(false);
+          if (ctx.picker) ctx.picker.close(false);
+          ctx.infoPage.open();
+          break;
         case 'settings':
           await settingsDialog(ctx, { onChange: patch => { store.updateSettings(patch); applySettings(); if ('showFunctionWords' in patch || 'articleSymbols' in patch || 'logicalAnalysis' in patch) renderSentences(); } });
           break;
@@ -717,7 +724,7 @@ export function createApp(root, { store, lexicon, registry, protection = null })
   }
 
   function printNotebook() {
-    root.classList.remove('printing-dict');
+    root.classList.remove('printing-dict', 'printing-info');
     if (!buildPrintView(ctx).childElementCount) {
       toast('Non c’è ancora niente da stampare.');
       return;
@@ -823,13 +830,14 @@ export function createApp(root, { store, lexicon, registry, protection = null })
     ctx.kid.enter();
   });
 
-  // Ctrl+P while the dictionary is open prints the dictionary, otherwise the notebook.
+  // Ctrl+P while the dictionary (or the info page) is open prints it, otherwise the notebook.
   win.addEventListener('beforeprint', () => {
     if (els.printRoot.childElementCount) return;
     if (ctx.dictionary && ctx.dictionary.isOpen) ctx.dictionary.buildPrint();
+    else if (ctx.infoPage && ctx.infoPage.isOpen) ctx.infoPage.buildPrint();
     else buildPrintView(ctx);
   });
-  win.addEventListener('afterprint', () => { clearPrintView(ctx); root.classList.remove('printing-dict'); });
+  win.addEventListener('afterprint', () => { clearPrintView(ctx); root.classList.remove('printing-dict', 'printing-info'); });
 
   Object.assign(ctx, {
     toast, announce, cellsFor, cellsForSentence, stripChildren, cellEl, liFor, flushPending, renderStrip,
@@ -844,6 +852,7 @@ export function createApp(root, { store, lexicon, registry, protection = null })
   ctx.pain = createPainView(ctx);
   ctx.pain.attach(els.pageBody);
   ctx.dictionary = createDictionary(ctx);
+  ctx.infoPage = createInfo(ctx);
 
   renderAll();
   return ctx;

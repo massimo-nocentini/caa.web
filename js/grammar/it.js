@@ -87,6 +87,8 @@ const NOUN_IRR = dict({
   paio: ['paia', 'f'], centinaio: ['centinaia', 'f'], migliaio: ['migliaia', 'f'], bue: ['buoi', 'm'],
   dio: ['dei', 'm'], tempio: ['templi', 'm'], ala: ['ali', 'f'], arma: ['armi', 'f'], moglie: ['mogli', 'f'],
   mille: ['mila', 'm'], cinema: ['cinema', 'm'], mano: ['mani', 'f'], eco: ['echi', 'm'],
+  // shortened masculine nouns: invariable (i frigo, i video)
+  frigo: ['frigo', 'm'], video: ['video', 'm'], zoo: ['zoo', 'm'],
   // -co/-go words whose plural is not the default -chi/-ghi (or vice versa)
   amico: ['amici', 'm'], nemico: ['nemici', 'm'], porco: ['porci', 'm'], greco: ['greci', 'm'],
   fico: ['fichi', 'm'], antico: ['antichi', 'm'], carico: ['carichi', 'm'], stomaco: ['stomaci', 'm'],
@@ -238,6 +240,7 @@ const IRR = dict({
   salire: { pres: 'salgo sali sale saliamo salite salgono', aux: 'essere', pre: 'ri as' },
   cuocere: { pres: 'cuocio cuoci cuoce cuociamo cuocete cuociono', pp: 'cotto', pr: 'coss', pre: 'ri s' },
   cucire: { pres: 'cucio cuci cuce cuciamo cucite cuciono' },
+  riempire: { pres: 'riempio riempi riempie riempiamo riempite riempiono' },
   porre: { pres: 'pongo poni pone poniamo ponete pongono', impf: 'pone', fut: 'porr', pp: 'posto', pr: 'pos', ger: 'ponendo',
     pre: 'com pro dis im es sup sotto ri op pre de ap' },
   trarre: { pres: 'traggo trai trae traiamo traete traggono', impf: 'trae', fut: 'trarr', pp: 'tratto', pr: 'trass', ger: 'traendo',
@@ -525,6 +528,9 @@ const ADV_BETWEEN = new Set(['già', 'appena', 'mai', 'ancora', 'più', 'sempre'
 
 // elided words after which a bare 'e' is the verb è ("dov'e", "com'e", "c'e")
 // unknown words in -i that are not plural nouns (for R10 "sei anni" vs "sei qui")
+// words that open a new clause (R17 looks back for a finite verb only up to one of these)
+const CLAUSE_BREAK = new Set(['e', 'ed', 'o', 'oppure', 'ma', 'però', 'che', 'quando', 'mentre', 'se', 'perché', 'perche',
+  'poi', 'dove', 'come', 'chi', 'cosa', 'finché', 'siccome', 'poiché', 'quindi', 'allora']);
 const NOT_PLURAL_I = new Set(['oggi', 'ieri', 'lunedi', 'martedi', 'mercoledi', 'giovedi', 'venerdi', 'quasi', 'pari', 'dispari']);
 const ELIDED_BEFORE_E = new Set(["dov'", "com'", "cos'", "quand'", "quant'", "c'"]);
 // verbs whose 'ci' is "to us" even with essere ("ci è piaciuto", "ci è successo")
@@ -918,6 +924,7 @@ export function buildLexicon(entries = []) {
 
   const verbLemma = a => verbBaseOf(a.b.split(' ')[0]).inf;
   const presSg = a => a.e.pos === 'verb' && a.f.tense === 'pres' && a.f.mood === 'ind' && a.f.number === 'sg' && (a.f.person === 1 || a.f.person === 3);
+  const presSg2 = a => a.e.pos === 'verb' && a.f.tense === 'pres' && a.f.mood === 'ind' && a.f.number === 'sg' && a.f.person === 2;
 
   /** Previous token, only if it is a word or number directly before (no punctuation between). */
   const prevTok = (W, i) => (i > 0 && W[i - 1].kind !== 'punct' ? W[i - 1] : null);
@@ -1022,6 +1029,8 @@ export function buildLexicon(entries = []) {
 
   // Context rules (score bonuses added to each candidate reading):
   //  R1 after an article / determiner / articulated preposition → noun/adj/person +4 ("la pesca", "il gioco")
+  //  R1c after an article → noun/person +0.5 over an adjective form ("le sorprese": noun, not sorpreso)
+  //  R1d after an article with a gender → readings of that gender +1 ("la dentista" f, "il dentista" m)
   //  R1b after a simple preposition → noun/person/infinitive +2 ("a casa", "per mangiare")
   //  R2 after a subject pronoun, a clitic or 'non' → verb +4 ("io gioco", "mi lavo", "non gioco")
   //  R3 after avere/fare (skipping short adverbs) → noun +3 ("ho fame", "mi fa più male" → pain)
@@ -1040,7 +1049,15 @@ export function buildLexicon(entries = []) {
   //  R14 two verb entries with the same lemma (sentire 'hear' / sentirsi 'feel'): the reflexive one
   //      wins after a clitic of the verb's own person ("mi sento male"), the plain one otherwise
   //  R15 noun/verb homograph opening a clause, before an article/preposition → 1sg/3sg present +3
-  //      ("Gioco con la palla", "Oggi disegno un albero")
+  //      ("Gioco con la palla", "Oggi disegno un albero"); 2sg too in a question ("Porti il libro?");
+  //      3sg after a bare person or name opening the clause ("Papà porta i regali")
+  //  R15b preposition/verb homograph opening the sentence before article + noun → 1sg present +3 ("Verso l'acqua")
+  //  R18 other noun/adjective/verb homographs opening a clause with no other verb, before a function
+  //      word or adverb (not a noun/adjective) → finite verb +3 ("Partite domani?", "Che cosa fate?")
+  //  R16 after a finite essere (not an auxiliary) → adjective +3 ("le medicine sono amare",
+  //      "lei è sorpresa": not the infinitive amare / the noun sorpresa)
+  //  R17 adjective/verb homograph right after a noun, when the clause already has its finite verb
+  //      → agreeing adjective +2 ("Ho una maglietta sporca", "Ho le mani leggere")
   //  Compound-tense participles/gerunds and negative imperatives are forced first.
   function rank(W, i, t) {
     const prev = prevTok(W, i), next = W[i + 1];
@@ -1048,6 +1065,7 @@ export function buildLexicon(entries = []) {
     const afterDet = prev && (prev.role === 'article' || (pn && (DET_SG.has(pn) || DET_PL.has(pn)) && !prev.isClitic) || (prev.kind === 'number'));
     const plDet = prev && ((pn && DET_PL.has(pn) && !prev.isClitic) || (prev.kind === 'number' && Number(prev.norm.replace(',', '.')) !== 1));
     const afterPrep = pn && PREPS.has(pn);
+    const artGender = prev && prev.role === 'article' ? ((DEF_ART[pn] || INDEF_ART[pn] || [])[0] || null) : null;
     const verbTrig = pn && (SUBJECTS[pn] || prev.isClitic || pn === 'non');
     const avfa = (() => { // avere/fare before, skipping up to 2 short adverbs ("mi fa ancora male")
       let k = i - 1;
@@ -1057,7 +1075,9 @@ export function buildLexicon(entries = []) {
     const afterAvereFare = avfa && avfa.role !== 'aux' && hintLemma(avfa, ['avere', 'fare']);
     const afterStare = prev && hintLemma(prev, ['stare', 'sentire']);
     const subj = subjectOf(W, i);
-    const agr = !subj && t.cands.some(a => a.e.pos === 'verb' && a.f.person) ? nounAgreement(W, i) : null;
+    let agr = !subj && t.cands.some(a => a.e.pos === 'verb' && a.f.person) ? nounAgreement(W, i) : null;
+    // a predicate after the word says nothing when the word is also a preposition ("verso sera")
+    if (agr && !agr.subject && t.cands.some(a => a.e.pos === 'prep')) agr = null;
     const pp = i >= 2 ? W[i - 2] : null;
     const congCtx = pn === 'che' && pp && pp.kind === 'word' && (pp.cands.some(a => a.e.pos === 'verb') || pp.hint);
     const ciCtx = !!(prev && prev.locative);                       // c'è, ci sono (not "ci aiuti?")
@@ -1086,27 +1106,88 @@ export function buildLexicon(entries = []) {
     // R15 noun/verb homograph opening a clause with no determiner ("Gioco con la palla",
     // "Oggi disegno un albero", "Visita il bambino"): a bare singular noun cannot open a
     // clause, so the 1sg/3sg present wins. A one-word sentence ("Gioco.") stays a noun.
+    const question = W.some(x => x.kind === 'punct' && x.text.includes('?'));
+    const clauseReading = a => presSg(a) || (question && presSg2(a));
+    let personLead = false;
     const clauseVerb = (() => {
-      if (t.compound || !t.cands.some(a => a.e.pos === 'noun') || !t.cands.some(presSg)) return false;
+      if (t.compound || !t.cands.some(a => a.e.pos === 'noun') || !t.cands.some(clauseReading)) return false;
       const p = i > 0 ? W[i - 1] : null;
       const start = !p || p.kind === 'punct';
-      const lead = !start && p.kind === 'word' && !p.role && !p.isClitic && !DET_SG.has(p.norm) && !DET_PL.has(p.norm) &&
-        p.cands.length > 0 && p.cands.every(a => ['adv', 'conj', 'question'].includes(a.e.pos));
-      if (!start && !lead) return false;
+      const plain = p && p.kind === 'word' && !p.role && !p.isClitic && !DET_SG.has(p.norm) && !DET_PL.has(p.norm);
+      const lead = !start && plain && p.cands.length > 0 && p.cands.every(a => ['adv', 'conj', 'question'].includes(a.e.pos));
+      // a bare person noun or a capitalised name opening the clause is the subject ("Papà porta…")
+      const pStart = i < 2 || W[i - 2].kind === 'punct';
+      personLead = !start && !lead && plain && pStart && (p.cands.length > 0
+        ? p.cands.every(a => a.e.pos === 'person' && !PRONOUNS[norm(a.e.lemma)])
+        : !p.hint && /^\p{Lu}/u.test(p.text));
+      if (!start && !lead && !personLead) return false;
       const end = !next || next.kind === 'punct';
-      if (end) return !start;
+      if (end) return !start && !personLead;
       return next.kind === 'word' && (next.role === 'article' || PREPS.has(next.norm) || !!ART_PREP[next.norm]);
     })();
+    // R18 any other noun/adjective/verb homograph opening a clause that has no other verb
+    // ("Partite domani?", "Mostri il disegno?", "Che cosa fate?", "Porto io la valigia")
+    const finiteR = a => a.e.pos === 'verb' && !!a.f.person && a.f.mood !== 'part';
+    const openingVerb = !clauseVerb && !t.compound && t.cands.some(finiteR) &&
+      t.cands.some(a => a.e.pos === 'noun' || a.e.pos === 'person' || a.e.pos === 'adj') && (() => {
+        const p = i > 0 ? W[i - 1] : null;
+        const start = !p || p.kind === 'punct';
+        const lead = !start && p.kind === 'word' && !p.role && !p.isClitic && p.cands.length > 0 &&
+          !['e', 'ed', 'o', 'oppure'].includes(p.norm) && p.cands.every(a => ['adv', 'conj', 'question'].includes(a.e.pos));
+        if (!start && !lead) return false;
+        const end = !next || next.kind === 'punct';
+        if (end) return lead;
+        if (next.kind !== 'word' || CLAUSE_BREAK.has(next.norm) ||
+          next.cands.some(a => a.e.pos === 'noun' || a.e.pos === 'adj' || a.e.pos === 'person')) return false;
+        // before a preposition only in a question ("Partite per il mare?", but "Sogni d'oro!")
+        if (!question && (PREPS.has(next.norm) || ART_PREP[next.norm] || next.cands.some(a => a.e.pos === 'prep'))) return false;
+        for (let k = i + 1; k < W.length; k++) {
+          const w = W[k];
+          if (w.kind === 'punct' && /[.!?;:]/.test(w.text)) break;
+          if (w.kind !== 'word') continue;
+          if (CLAUSE_BREAK.has(w.norm)) break;
+          if (w.role === 'aux' || (!hasNominal(w) && finiteOf(w).length > 0)) return false;
+        }
+        return true;
+      })();
+    // R15b preposition/verb homograph opening the sentence before article + noun ("Verso l'acqua")
+    const prepVerb = !prev && i === 0 && t.cands.some(a => a.e.pos === 'prep') && t.cands.some(presSg) &&
+      next && next.kind === 'word' && next.role === 'article' && W[i + 2] && W[i + 2].kind === 'word' &&
+      W[i + 2].cands.some(a => a.e.pos === 'noun' || a.e.pos === 'person');
+    // R16: essere just before (a real copula, not the auxiliary of a compound tense)
+    const afterEssere = !t.compound && prev && prev.kind === 'word' && prev.role !== 'aux' && hintLemma(prev, ['essere']) &&
+      !prev.locative && t.cands.some(a => a.e.pos === 'adj');
+    // R17: noun just before, and a finite verb earlier in the same clause
+    const nounPrev = prev && prev.kind === 'word' && !prev.role && !prev.isClitic &&
+      prev.cands.some(a => a.e.pos === 'noun' || a.e.pos === 'person') && !isVerbish(prev);
+    const adjAfterObject = nounPrev && t.cands.some(a => a.e.pos === 'adj') && t.cands.some(a => a.e.pos === 'verb') && (() => {
+      for (let k = i - 2; k >= 0; k--) {
+        const w = W[k];
+        if (w.kind !== 'word' || CLAUSE_BREAK.has(w.norm)) return false;
+        if (w.role === 'aux' || (!hasNominal(w) && finiteOf(w).length > 0)) return true;
+      }
+      return false;
+    })();
+    const agreesWithPrev = a => prev.cands.some(n => (n.e.pos === 'noun' || n.e.pos === 'person') &&
+      (!a.f.gender || !n.f.gender || a.f.gender === n.f.gender) && (!a.f.number || !n.f.number || a.f.number === n.f.number));
 
     let list = t.cands.map(a => {
       let s = (a.k === 'lemma' ? 3 : a.k === 'syn' ? 2.5 : 2) - a.r * 0.1;
       const pos = a.e.pos, f = a.f;
       let feats = f;
       if (afterDet && (pos === 'noun' || pos === 'adj' || pos === 'person')) s += 4;
+      // R1c after an article a noun beats an adjective form of the same weight ("le sorprese")
+      if (prev && prev.role === 'article' && (pos === 'noun' || pos === 'person')) s += 0.5;
+      // R1d the article's gender picks between readings of the same form ("la dentista", "la pirata": f)
+      if (artGender && f.gender === artGender && (pos === 'noun' || pos === 'person' || pos === 'adj')) s += 1;
       if (afterPrep && (pos === 'noun' || pos === 'person' || f.mood === 'inf')) s += 2;
       if (verbTrig && pos === 'verb') s += 4;
       if (afterAvereFare && pos === 'noun') s += 3;
-      if (clauseVerb && presSg(a)) s += 3;
+      if (clauseVerb && clauseReading(a) && (!personLead || f.person === 3)) s += 3;
+      if (prepVerb && presSg(a) && f.person === 1) s += 3;
+      if (openingVerb && finiteR(a)) s += 3;
+      if (afterEssere && pos === 'adj') s += 3;
+      if (adjAfterObject && pos === 'adj' && agreesWithPrev(a)) s += 2;
       if (afterStare && (pos === 'adv' || pos === 'adj')) s += 3;
       if (pos === 'verb' && subj && f.person) s += (f.person === subj[0] && f.number === subj[1]) ? 2 : -0.5;
       else if (pos === 'verb' && agr && f.person) {

@@ -30,7 +30,7 @@ ARASAAC, PCS o altri insiemi di simboli).
   - **Tabella**: una griglia di simboli grandi; toccandone uno la casella si illumina e la frase
     intera compare in grande in una striscia sopra la tabella («Ho bisogno dell'acqua», «Mi fa
     male la testa»), così chi sta accanto al bambino la legge. Ci sono dei modelli pronti — *Ho bisogno di…*,
-    *Come mi sento*, *Dove mi fa male?*, *Voglio giocare con…* — oppure una tabella vuota.
+    *Come mi sento*, *Dove mi fa male?*, *Voglio giocare con…*, *Giochiamo!* — oppure una tabella vuota.
     Con **Modifica tabella** si aggiungono simboli dal cassetto, si tolgono, si spostano, si cambia
     la parola o la frase mostrata, l'inizio della frase e il numero di colonne (da 3 a 6).
     In stampa diventa un foglio A4 di caselle, comodo da plastificare.
@@ -44,6 +44,11 @@ ARASAAC, PCS o altri insiemi di simboli).
   dimensioni. Si apre con una **Legenda** disegnata con i simboli veri: plurale, passato e futuro,
   negazione, articoli, colori dei tipi di parola e analisi logica. *Stampa il dizionario* stampa
   solo quello che si sta guardando.
+- **Informazioni** (dal *Menu*): le fonti consultate per scegliere il vocabolario (dicembre 2026),
+  divise per argomento, con il link e per che cosa sono servite (e se è stato letto solo il
+  riassunto); a parte, i riferimenti generali da cui nasce l'interfaccia, come sono stati creati
+  i simboli, il carattere, la privacy e le avvertenze. *Stampa le informazioni* stampa solo
+  questa pagina. I contenuti sono in `js/notebook/info-content.js`.
 - **Simboli**: un cassetto con le categorie (persone, verbi, corpo, ospedale, cibo…) e la ricerca;
   toccando un simbolo la parola si aggiunge dove si trova il cursore.
 - **Modalità bambino**: schermo intero, simboli grandissimi, solo le frasi (o la tabella, o la scala
@@ -112,7 +117,7 @@ alternative, switch plural/tense/negation (the sentence is rewritten grammatical
 
 Features: multiple notebooks with three page types (sentences, communication *boards* with
 templates and an edit mode, and a 0–10 *pain scale* with faces and a time-stamped diary), a
-printable *symbol dictionary* with a visual-grammar legend, live symbol strips, symbol picker with search,
+printable *symbol dictionary* with a visual-grammar legend, an *Informazioni* page listing the sources consulted for the vocabulary (kept apart from general design references), live symbol strips, symbol picker with search,
 full-screen *child mode* with a 2-second long-press exit (a tapped sentence is highlighted and
 enlarged), A4 printing, JSON export/import, offline support (service worker) and installable PWA.
 The app makes no sound: tapping a board cell or a pain value lights it up and shows the full phrase

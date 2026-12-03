@@ -257,6 +257,7 @@ export function createDictionary(ctx) {
         h('h1', { class: 'print-title', text: 'Dizionario dei simboli' })),
       showLegend() ? legendElement(h, { byId: ctx.byId, lexicon: ctx.lexicon }) : null,
       ...groupElements(h, gs)));
+    ctx.root.classList.remove('printing-info');
     ctx.root.classList.add('printing-dict');
     return n + (showLegend() ? 1 : 0);
   }

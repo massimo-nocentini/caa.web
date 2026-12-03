@@ -183,7 +183,7 @@ test('"Nuova pagina" asks the type; board templates skip symbols missing from th
   board.checked = true;
   board.dispatchEvent(new win.Event('change', { bubbles: true }));
   assert.equal(tpl.hidden, false);
-  assert.deepEqual([...tpl.querySelectorAll('input')].map(i => i.value), ['bisogno', 'sento', 'male', 'giocare', 'vuota']);
+  assert.deepEqual([...tpl.querySelectorAll('input')].map(i => i.value), ['bisogno', 'sento', 'male', 'giocare', 'giochiamo', 'vuota']);
   const giocare = tpl.querySelector('input[value="giocare"]');
   giocare.checked = true;
   submit(win, dlg);

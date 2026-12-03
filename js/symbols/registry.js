@@ -14,21 +14,39 @@ import articles from './articles.js';
 import adverbs from './adverbs.js';
 import objects from './objects.js';
 import verbsMore from './verbs_more.js';
+import peopleMore from './people_more.js';
+import animals from './animals.js';
+import home from './home.js';
+import tools from './tools.js';
+import vehicles from './vehicles.js';
+import games from './games.js';
+import fantasy from './fantasy.js';
+import describe from './describe.js';
+import grammarWords from './grammar_words.js';
+import verbsHome from './verbs_home.js';
 
 /** Category order and Italian labels for the picker tabs. */
 export const CATEGORIES = [
-  { id: 'people', label: 'Persone', entries: people },
+  { id: 'people', label: 'Persone', entries: [...people, ...peopleMore] },
   { id: 'social', label: 'Domande e parole', entries: social },
   { id: 'adverbs', label: 'Avverbi', entries: adverbs },
   { id: 'articles', label: 'Articoli', entries: articles },
-  { id: 'verbs', label: 'Verbi', entries: [...verbs, ...verbsMore] },
+  { id: 'grammar_words', label: 'Pronomi e preposizioni', entries: grammarWords },
+  { id: 'verbs', label: 'Verbi', entries: [...verbs, ...verbsMore, ...verbsHome] },
   { id: 'actions', label: 'Azioni', entries: actions },
   { id: 'feelings', label: 'Come mi sento', entries: feelings },
+  { id: 'describe', label: 'Come è', entries: describe },
   { id: 'body', label: 'Corpo', entries: body },
   { id: 'hospital', label: 'Ospedale', entries: hospital },
   { id: 'food', label: 'Cibo', entries: food },
   { id: 'things', label: 'Cose e posti', entries: things },
   { id: 'objects', label: 'Oggetti', entries: objects },
+  { id: 'home', label: 'Casa', entries: home },
+  { id: 'tools', label: 'Attrezzi e lavoro', entries: tools },
+  { id: 'vehicles', label: 'Veicoli', entries: vehicles },
+  { id: 'games', label: 'Giochi', entries: games },
+  { id: 'fantasy', label: 'Fantasia', entries: fantasy },
+  { id: 'animals', label: 'Animali', entries: animals },
 ];
 
 const ID_RE = /^[a-z0-9_]+$/;
@@ -48,6 +66,11 @@ export function validate(categories = CATEGORIES) {
       if (!POS.includes(e.pos)) problems.push(`${where}: bad pos ${e.pos}`);
       if (typeof e.svg !== 'string' || !e.svg.trim()) problems.push(`${where}: missing svg`);
       else if (FORBIDDEN.test(e.svg)) problems.push(`${where}: forbidden markup in svg`);
+      // Black & white only: real colours are allowed just for colour words (colorWord: true).
+      const svgs = [e.svg, ...(Array.isArray(e.variants) ? e.variants.map(v => v && v.svg) : [])].filter(x => typeof x === 'string');
+      const colours = svgs.flatMap(x => x.match(/#[0-9a-f]{3,8}\b|rgb\(|hsl\(/gi) || [])
+        .filter(c => !/^#(fff|ffffff|000|000000)$/i.test(c));
+      if (colours.length && e.colorWord !== true) problems.push(`${where}: colour ${colours[0]} in a black & white symbol`);
       if (e.variants !== undefined) {
         if (!Array.isArray(e.variants)) problems.push(`${where}: variants must be an array`);
         else e.variants.forEach((v, i) => {

@@ -721,6 +721,52 @@ button.pain-btn:hover { border-color: var(--accent); }
 .dict-note { color: var(--muted); font-size: 12px; }
 .dict-legend .pos-legend, .dict-legend .role-legend { margin: 0; }
 
+/* ---------------------------------------------------------------- info page ("Informazioni") */
+.info-on .shell { display: none; }
+.info { position: fixed; inset: 0; z-index: 90; overflow: auto; display: flex; flex-direction: column; background: var(--desk); }
+.info-head {
+  position: sticky; top: 0; z-index: 2; padding: 10px 16px;
+  padding-top: max(10px, env(safe-area-inset-top)); padding-left: max(16px, env(safe-area-inset-left)); padding-right: max(16px, env(safe-area-inset-right));
+  background: var(--bar); border-bottom: 1px solid var(--line); box-shadow: 0 2px 10px rgba(70, 48, 10, .06);
+}
+.info-head-row { display: flex; align-items: center; gap: 10px; }
+.info-title { flex: 1; min-width: 0; margin: 0; font-size: 22px; }
+.info-title:focus:not(:focus-visible), .info-sec-title:focus:not(:focus-visible) { outline: none; }
+.info-body { width: 100%; max-width: 880px; margin: 0 auto; padding: 16px 16px 60px; }
+.info-toc ul { list-style: none; margin: 0 0 16px; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.info-toc a {
+  display: inline-flex; align-items: center; min-height: 40px; padding: 4px 14px; border-radius: 999px;
+  background: var(--paper); border: 1.5px solid var(--line); color: var(--ink); font-weight: 600; text-decoration: none;
+}
+.info-toc a:hover { border-color: var(--accent); }
+.info-sec { margin-bottom: 18px; padding: 14px 20px 18px; background: var(--paper); border-radius: 16px; box-shadow: var(--shadow); scroll-margin-top: 80px; }
+.info-sec p, .info-sec li { font-size: 16px; line-height: 1.5; }
+.info-sec > p, .info-ref > p { margin: 0 0 10px; }
+.info-sec-title { margin: 0 0 10px; font-size: 21px; }
+.info-stats { font-weight: 650; color: var(--ink-2); }
+.info-date { color: var(--ink-2); }
+.info-group { margin-top: 18px; }
+.info-group-title, .info-ref-title { margin: 0 0 4px; font-size: 18px; }
+.info-count { color: var(--muted); font-size: 15px; font-weight: 600; }
+.info-group-intro { margin: 0 0 6px; color: var(--ink-2); }
+.info-sources { list-style: none; margin: 0; padding: 0; }
+.info-source { padding: 9px 0; border-top: 1px solid var(--paper-line); }
+.info-src-title { margin: 0; font-weight: 650; }
+.info-note { margin: 2px 0 0; color: var(--ink-2); }
+.info-access {
+  display: inline-block; margin-left: 8px; padding: 0 9px; border-radius: 999px; vertical-align: 1px;
+  background: var(--warm-soft); border: 1px solid #ecd3a4; color: var(--ink-2); font-size: 13px; font-weight: 600; white-space: nowrap;
+}
+.info-access[data-access="full"] { background: #e3f5e6; border-color: #b9dfc1; }
+.info a.info-link { color: var(--accent); text-decoration: underline; text-underline-offset: 2px; overflow-wrap: anywhere; }
+.info a.info-link:visited { color: #5a4f8a; }
+.info-project-note { margin: 16px 0 0; color: var(--ink-2); font-style: italic; }
+.info-callout { padding: 10px 14px; background: var(--accent-soft); border-radius: 12px; font-weight: 600; }
+.info-ref { margin-top: 16px; }
+.info-see { color: var(--ink-2); }
+.info-links, .info-list { margin: 4px 0 0; padding-left: 1.3em; }
+.info-list li + li { margin-top: 6px; }
+
 /* ---------------------------------------------------------------- narrow screens */
 @media (max-width: 1100px) {
   .picker { width: 330px; }
@@ -758,6 +804,9 @@ button.pain-btn:hover { border-color: var(--accent); }
   .board-prefix { font-size: 18px; }
   .dict-print > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
   .dict-print { padding: 0; width: 46px; }
+  .info-print > span:last-child { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+  .info-print { padding: 0; width: 46px; }
+  .info-sec { padding: 12px 14px 16px; }
   .top-actions .btn-roles { display: none; } /* still in Menu → Impostazioni */
   .top-actions { gap: 4px; }
   .sentence-edit { flex-wrap: wrap; }
@@ -795,7 +844,7 @@ button.pain-btn:hover { border-color: var(--accent); }
   .app[data-size="L"] { --sym: 33mm; --word: 18pt; }
   .app[data-size="XL"] { --sym: 42mm; --word: 22pt; }
   html, body { background: #fff !important; }
-  .app > .shell, .kid, .dict, .popover, .dlg, .toasts, .boot { display: none !important; }
+  .app > .shell, .kid, .dict, .info, .popover, .dlg, .toasts, .boot { display: none !important; }
   .print-root { display: block; color: #000; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
   .print-page { break-after: page; page-break-after: always; }
   .print-page:last-child { break-after: auto; page-break-after: auto; }
@@ -868,6 +917,24 @@ button.pain-btn:hover { border-color: var(--accent); }
   .poscolor .print-dict .dict-cell[class*="pos-"] { background: none; border-color: var(--pos-border); border-width: 1pt; }
   .print-dict .dict-sym { width: var(--pdsym); height: var(--pdsym); color: #000; }
   .print-dict .dict-word { color: #000; font-size: 9pt; }
+
+  /* info page (root.printing-info while it is the print content): black text, URLs written out */
+  .printing-info .print-root > :not(.print-info) { display: none; }
+  .print-info { font-size: 10pt; line-height: 1.35; }
+  .print-info .info-sec { margin: 0 0 6mm; padding: 0; background: none; border-radius: 0; box-shadow: none; }
+  .print-info .info-sec-title {
+    margin: 0 0 3mm; padding-bottom: 1mm; border-bottom: .8pt solid #000; font-size: 15pt;
+    break-after: avoid; page-break-after: avoid;
+  }
+  .print-info .info-group-title, .print-info .info-ref-title { margin: 4mm 0 1mm; font-size: 12pt; break-after: avoid; page-break-after: avoid; }
+  .print-info p, .print-info li { margin: 0 0 1.5mm; font-size: 10pt; color: #000; }
+  .print-info .info-count, .print-info .info-note, .print-info .info-group-intro, .print-info .info-see, .print-info .info-date { color: #000; }
+  .print-info .info-source { padding: 1.5mm 0; border-top: .5pt solid #bbb; break-inside: avoid; page-break-inside: avoid; }
+  .print-info .info-ref, .print-info .info-list li { break-inside: avoid; page-break-inside: avoid; }
+  .print-info .info-access { background: none; border: .5pt solid #000; color: #000; font-size: 8pt; }
+  .print-info .info-callout { padding: 2mm 3mm; background: none; border: .8pt solid #000; border-radius: 2mm; }
+  .print-info a { color: #000; text-decoration: none; }
+  .print-info a[href^="http"]::after { content: " — " attr(href); font-size: 8pt; font-weight: 400; overflow-wrap: anywhere; word-break: break-all; }
 }
 
 /* Settings → Salvataggio */

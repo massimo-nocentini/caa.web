@@ -223,7 +223,7 @@ test('factories', () => {
 // ------------------------------------------------------------------ templates & phrases
 
 test('every board template uses real registry symbols', () => {
-  assert.deepEqual(BOARD_TEMPLATES.map(t => t.id), ['bisogno', 'sento', 'male', 'giocare', 'vuota']);
+  assert.deepEqual(BOARD_TEMPLATES.map(t => t.id), ['bisogno', 'sento', 'male', 'giocare', 'giochiamo', 'vuota']);
   for (const t of BOARD_TEMPLATES) {
     for (const [id] of t.items) assert.ok(BY_ID.has(id), `${t.id}: ${id} is not in the registry`);
     if (t.id !== 'vuota') assert.equal(t.items.length, 12, t.id);
@@ -232,6 +232,21 @@ test('every board template uses real registry symbols', () => {
     assert.equal(b.items.length, t.items.length);
   }
   assert.equal(BOARD_TEMPLATES.find(t => t.id === 'male').prefix, 'Mi fa male');
+});
+
+test('"Giochiamo!" template: every phrase shows its own symbol (real lexicon)', () => {
+  const lexicon = buildLexicon(ALL);
+  let n = 0;
+  const b = boardFromTemplate('giochiamo', { byId: BY_ID, makeId: () => `i${n++}` });
+  assert.equal(b.items.length, 12);
+  for (const it of b.items) {
+    const phrase = boardPhrase(b, it, { lexicon, byId: BY_ID });
+    assert.equal(phrase, it.say);
+    const tokens = lexicon.analyze(phrase);
+    assert.ok(tokens.some(t => t.matches[0] && t.matches[0].entryId === it.entryId), `"${phrase}" does not show ${it.entryId}`);
+    // the label under the symbol is a form of that symbol
+    assert.ok(lexicon.lookup(it.label).some(m => m.entryId === it.entryId), `label "${it.label}" is not a form of ${it.entryId}`);
+  }
 });
 
 test('board phrases are grammatical where easy (real lexicon)', () => {

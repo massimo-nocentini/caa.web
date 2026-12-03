@@ -6,7 +6,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { ALL, BY_ID, CATEGORIES, validate } from '../js/symbols/registry.js';
 import { buildLexicon } from '../js/grammar/it.js';
-import { renderSymbol } from '../js/render/symbol.js';
+import { renderSymbol, NEG_RED } from '../js/render/symbol.js';
 import { buildCells } from '../js/notebook/cells.js';
 import { SAMPLE_PAGES } from '../js/notebook/store.js';
 
@@ -61,12 +61,40 @@ test('registry: every category imports and validates with zero problems', () => 
   for (const e of ALL) assert.ok(CATEGORIES.some(c => c.id === e.category), `${e.id}: unknown category ${e.category}`);
 });
 
-test('registry: no symbol draws its own grammar markers or colours', () => {
+const hexColours = s => (s.match(/#[0-9a-f]{3,8}\b/gi) || []).filter(c => !/^#(fff|ffffff|000|000000)$/i.test(c));
+
+test('registry: no symbol draws its own grammar markers or colours (colour words excepted)', () => {
   for (const e of ALL) {
-    // colour is reserved to the renderer (red negation bar, POS tints)
-    const colours = (e.svg.match(/#[0-9a-f]{3,6}\b/gi) || []).filter(c => !/^#fff(fff)?$/i.test(c));
-    assert.deepEqual(colours, [], `${e.id}: uses colour ${colours.join(',')}`);
-    assert.ok(!/\b(red|green|blue|orange|yellow)\b/i.test(e.svg), `${e.id}: named colour`);
+    const svgs = [e.svg, ...(e.variants || []).map(v => v.svg)];
+    for (const svg of svgs) {
+      // named colours are never used, not even by colour words (they use literal hex fills)
+      assert.ok(!/\b(red|green|blue|orange|yellow)\b/i.test(svg), `${e.id}: named colour`);
+      // colour is reserved to the renderer (red negation bar, POS tints) and to colour words
+      if (e.colorWord !== true) assert.deepEqual(hexColours(svg), [], `${e.id}: uses colour ${hexColours(svg).join(',')}`);
+    }
+  }
+});
+
+test('colour words: only adjectives of colour carry colour, and the renderer keeps it', () => {
+  const colourWords = ALL.filter(e => e.colorWord === true);
+  assert.ok(colourWords.length >= 10, `expected the colour words, got ${colourWords.length}`);
+  for (const e of colourWords) {
+    assert.equal(e.pos, 'adj', `${e.id}: a colour word is an adjective`);
+    assert.ok((e.tags || []).includes('colore'), `${e.id}: tagged 'colore'`);
+    const own = hexColours(e.svg);
+    if (!['bianco', 'nero'].includes(e.id)) assert.ok(own.length > 0, `${e.id}: no colour in its drawing`);
+    for (const features of [{}, { gender: 'f', number: 'pl' }]) {
+      const out = renderSymbol(e, features, { posColor: true });
+      for (const c of own) assert.ok(out.includes(c), `${e.id}: renderer dropped ${c}`);
+    }
+  }
+  // every other symbol renders black & white: only the renderer's own colours appear
+  const RENDERER = new Set([NEG_RED.toLowerCase()]); // negation bar (POS tints are off: posColor false)
+  for (const e of ALL) {
+    if (e.colorWord === true) continue;
+    const out = renderSymbol(e, {}, {});
+    const extra = hexColours(out).filter(c => !RENDERER.has(c.toLowerCase()));
+    assert.deepEqual(extra, [], `${e.id}: renders colour ${extra.join(',')}`);
   }
 });
 
@@ -238,6 +266,81 @@ test('ward sentences: the best reading of each content word is the expected symb
 
 test('ward sentences: every content word is covered', () => {
   assert.deepEqual(uncovered(WARD.map(([s]) => s)), []);
+});
+
+// The vocabulary added with home, games, vehicles, fantasy, describe, people_more, animals,
+// tools, grammar_words and verbs_home: readings that must not be taken by a homograph.
+const NEW_VOCAB = [
+  ['La mamma cucina la pasta in cucina.', { cucinare: { person: 3 }, cucina: {} }],
+  ['Il frigo è pieno.', { frigorifero: {}, pieno: {} }],
+  ['I frigo sono vuoti.', { frigorifero: { number: 'pl' }, vuoto: { number: 'pl' } }],
+  ['Andiamo in bici con la mia auto.', { bicicletta: {}, macchina: {} }],
+  ['Le medicine sono amare.', { medicina: { number: 'pl' }, amaro: { number: 'pl', gender: 'f' } }],
+  ['Le borse sono leggere.', { leggero: { number: 'pl', gender: 'f' } }],
+  ['Lei è sorpresa.', { sorpreso: { gender: 'f' } }],
+  ['Che bella sorpresa!', { sorpresa: {} }],
+  ['Le sorprese sono belle.', { sorpresa: { number: 'pl' } }],
+  ['Ho una maglietta sporca.', { maglietta: {}, sporco: { gender: 'f' } }],
+  ['Ho le mani leggere.', { mano: { number: 'pl' }, leggero: { number: 'pl' } }],
+  ['La mamma sporca la cucina.', { sporcare: { person: 3 }, cucina: {} }],
+  ['La mamma sveglia il bambino.', { svegliare: { person: 3 } }],
+  ['Babbo Natale porta i regali.', { babbo_natale: {}, portare: { person: 3 }, regalo: { number: 'pl' } }],
+  ['Papà porta la torta.', { papa: {}, portare: { person: 3 } }],
+  ['La porta è chiusa.', { porta: {}, chiuso: { gender: 'f' } }],
+  ['Porti il libro?', { portare: { person: 2 } }],
+  ['Giochi con me?', { giocare: { person: 2 } }],
+  ['Mostri il disegno alla mamma?', { mostrare: { person: 2 }, disegno: {} }],
+  ['Partite domani?', { partire: { person: 2, number: 'pl' } }],
+  ['Preferite il gelato?', { preferire: { person: 2, number: 'pl' } }],
+  ['Che cosa fate?', { fare: { person: 2, number: 'pl' } }],
+  ['Porto io la valigia.', { portare: { person: 1 }, valigia: {} }],
+  ['Le fate hanno le ali.', { fata: { number: 'pl' }, ala: { number: 'pl' } }],
+  ["Sogni d'oro!", { sogno: { number: 'pl' } }],
+  ['Il mio gioco preferito è il nascondino.', { gioco: {}, preferito: {}, nascondino: {} }],
+  ["Verso l'acqua nel bicchiere.", { versare: { person: 1 }, acqua: {}, bicchiere: {} }],
+  ['Corro verso la mamma.', { verso: {} }],
+  ['Verso sera.', { verso: {}, sera: {} }],
+  ['La dentista è gentile.', { dentista: { gender: 'f' } }],
+  ['Il dentista è gentile.', { dentista: { gender: 'm' } }],
+  ['Una pediatra mi visita.', { pediatra: { gender: 'f' }, visitare: { person: 3 } }],
+  ['La pirata cerca il tesoro.', { pirata: { gender: 'f' }, cercare: {}, tesoro: {} }],
+  ['Riempio il secchiello.', { riempire: { person: 1, tense: 'pres' }, secchiello: {} }],
+  ['I bambini riempiono i secchielli.', { riempire: { person: 3, number: 'pl' } }],
+  ['Ho riempito la bottiglia.', { riempire: { tense: 'past' }, bottiglia: {} }],
+  ['Il treno arriva in stazione.', { stazione: {} }],
+  ['Prendo la metro.', { metropolitana: {} }],
+  ['Misuro il tavolo con il metro.', { metro: {} }],
+  ['Mi metto il casco per andare in bicicletta.', { casco: {}, bicicletta: {} }],
+];
+
+test('new vocabulary: the best reading of each content word is the expected symbol and features', () => {
+  const bad = [];
+  for (const [s, want] of NEW_VOCAB) {
+    const cells = buildCells(s, { lexicon: lex, byId: BY_ID });
+    for (const [id, feats] of Object.entries(want)) {
+      const c = cells.find(x => x.entry && x.entry.id === id);
+      if (!c) { bad.push(`"${s}": no cell shows ${id} (got ${cells.map(x => x.entry ? x.entry.id : x.text).join(' ')})`); continue; }
+      for (const [k, v] of Object.entries(feats)) {
+        if (c.features[k] !== v) bad.push(`"${s}": ${id}.${k} = ${c.features[k]}, expected ${v}`);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('no two entries of the same part of speech share a lemma or synonym', () => {
+  // homographs of different parts of speech are fine (su prep/adv, male noun/adv, sedere verb/noun),
+  // and so are reflexive twins (sentire 'hear' / sentirsi 'feel', see rule R14) and nouns of
+  // different gender, which the article tells apart (il metro / la metro, rule R1d)
+  const owner = new Map(), dup = [];
+  for (const e of ALL) {
+    for (const w of new Set([e.lemma, ...(e.synonyms || [])].map(x => x.toLowerCase()))) {
+      const o = owner.get(w);
+      if (o && o.pos === e.pos && !!o.reflexive === !!e.reflexive && o.gender === e.gender) dup.push(`"${w}": ${o.id} and ${e.id}`);
+      if (!o) owner.set(w, e);
+    }
+  }
+  assert.deepEqual(dup, []);
 });
 
 // ------------------------------------------------------------ popover rewrites with the real lexicon

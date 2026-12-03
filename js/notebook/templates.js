@@ -33,6 +33,18 @@ export const BOARD_TEMPLATES = [
       ['pupazzo'], ['macchinina'], ['bambola'], ['musica'], ['mattoncino', 'mattoncini'], ['palloncino'],
     ],
   },
+  {
+    // Italian says "giocare a nascondino" (no article): every item spells its own phrase
+    id: 'giochiamo', title: 'Giochiamo!', prefix: 'Giochiamo a', cols: 4,
+    items: [
+      ['nascondino', 'nascondino', 'Giochiamo a nascondino'], ['acchiapparella', 'acchiapparella', 'Giochiamo ad acchiapparella'],
+      ['mosca_cieca', 'mosca cieca', 'Giochiamo a mosca cieca'], ['girotondo', 'girotondo', 'Facciamo il girotondo'],
+      ['un_due_tre_stella', 'un due tre stella', 'Giochiamo a un due tre stella'], ['calcio', 'calcio', 'Giochiamo a calcio'],
+      ['carta_da_gioco', 'carte', 'Giochiamo a carte'], ['tombola', 'tombola', 'Giochiamo a tombola'],
+      ['gioco_dell_oca', "gioco dell'oca", "Giochiamo al gioco dell'oca"], ['costruzioni', 'costruzioni', 'Giochiamo con le costruzioni'],
+      ['altalena', 'altalena', "Andiamo sull'altalena"], ['scivolo', 'scivolo', 'Andiamo sullo scivolo'],
+    ],
+  },
   { id: 'vuota', title: 'Tabella', prefix: '', cols: 4, items: [] },
 ];
 

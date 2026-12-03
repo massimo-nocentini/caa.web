@@ -57,7 +57,12 @@ const PREP_BASE = (() => {
 })();
 
 // words that work like a preposition when a noun phrase (or a/di/da) follows; adverbs otherwise
-const LOC_PREP = words('sopra sotto dentro fuori vicino lontano davanti dietro accanto intorno attorno oltre lungo presso');
+const LOC_PREP = words('sopra sotto dentro fuori vicino lontano davanti dietro accanto intorno attorno oltre lungo presso attraverso');
+// prepositional locutions (grammar_words.js entries, matched by lemma, also via their synonyms
+// "fino", "in mezzo", "a causa", "per colpa"…): they take a/di + noun phrase like LOC_PREP words
+const LOCUTIONS = Object.assign(Object.create(null), {
+  'fino a': 'fino a', 'in mezzo a': 'in mezzo a', 'a causa di': 'a causa di', 'per mezzo di': 'per mezzo di',
+});
 const TIME_PREP = words('dopo prima durante');
 const OTHER_PREP = words('verso senza contro insieme tranne');
 
@@ -100,11 +105,16 @@ const PLACES = words(`casa ospedale letto lettino bagno scuola stanza camera rep
   cucina sala corridoio ascensore ambulatorio città paese strada piazza tavolo tavola sedia divano poltrona pavimento
   terra cielo finestra porta armadio cassetto scatola zaino borsa culla piscina negozio supermercato chiesa cortile
   terrazzo balcone piano scale ufficio mensa farmacia laboratorio palestra spiaggia bosco campagna lago fiume
-  prato asilo nido mondo`);
-const MULTI_PLACES = ["sala d'attesa", 'pronto soccorso', 'sala giochi', 'terapia intensiva', 'sala operatoria'];
-const VEHICLES = words(`ambulanza macchina auto automobile bicicletta bici barella treno autobus pullman aereo nave moto
-  motorino taxi elicottero metropolitana metro tram monopattino passeggino carrozzina cavallo piedi piede`);
-const MULTI_VEHICLES = ['sedia a rotelle'];
+  prato asilo nido mondo
+  salotto soggiorno cameretta doccia vasca terrazza lavoro cantiere fabbrica ristorante bar mercato panetteria biblioteca
+  stazione aeroporto porto fermata isola galleria ponte zoo castello sabbiera`);
+const MULTI_PLACES = ["sala d'attesa", 'pronto soccorso', 'sala giochi', 'terapia intensiva', 'sala operatoria',
+  'camera da letto', 'vasca da bagno'];
+const VEHICLES = words(`ambulanza macchina auto automobile bicicletta bici barella treno trenino autobus pullman aereo nave moto
+  motorino taxi elicottero metropolitana metro tram monopattino passeggino carrozzina cavallo piedi piede
+  aeroplano razzo bus camion furgone motocicletta scooter triciclo barca sottomarino trattore ruspa astronave carrozza`);
+const MULTI_VEHICLES = ['sedia a rotelle', 'camion dei pompieri', 'macchina della polizia', 'camion della spazzatura',
+  'nave dei pirati', 'tappeto volante'];
 const UTENSILS = words('piatto bicchiere tazza cucchiaio cucchiaino forchetta coltello cannuccia biberon tovagliolo');
 const CAUSES = words(`febbre male dolore paura fame sete sonno tosse nausea freddo caldo influenza raffreddore stanchezza
   gioia felicità tristezza rabbia vergogna noia emozione mal_di_testa mal_di_pancia prurito vomito`);
@@ -158,7 +168,10 @@ function classify(tokens, byId) {
     // a word after an article/determiner is nominal even if ranked as a verb ("un bacio")
     if (pos === 'verb' && p && (p.k === 'art' || (p.k === 'det' && p.w !== 'loro'))) {
       const nom = (t.matches || []).find(mm => mm.pos === 'noun' || mm.pos === 'person' || mm.pos === 'adj');
-      if (nom) { useMatch(x, nom, byId); x.k = nom.pos; } else x.k = 'unk';
+      if (nom) { useMatch(x, nom, byId); x.k = nom.pos; continue; }
+      // a determiner that is also a pronoun stands alone before a verb ("Questo è mio", "Nessuno lo sa")
+      if (p.k === 'det' && p.pos === 'pronoun') { p.k = 'pron'; x.k = 'verb'; continue; }
+      x.k = 'unk';
       continue;
     }
     // articulated prepositions ranked as verb + enclitic ("dalla" = dà + la): the preposition
@@ -173,6 +186,7 @@ function classify(tokens, byId) {
     if (pos === 'verb') { x.k = 'verb'; continue; }
     if (w in PREP_BASE && (pos === 'prep' || pos === null)) { x.k = 'prep'; x.base = PREP_BASE[w]; continue; }
     if (pos === 'prep' && (LOC_PREP.has(w) || LOC_PREP.has(x.lemma))) { x.k = 'locprep'; continue; }
+    if (pos === 'prep' && LOCUTIONS[x.lemma]) { x.k = 'locprep'; x.base = LOCUTIONS[x.lemma]; continue; }
     if (pos === 'prep') { x.k = 'prep'; x.base = PREP_BASE[x.lemma] || x.lemma; continue; }
     if (TIME_PREP.has(w) || LOC_PREP.has(w) || OTHER_PREP.has(w)) { x.k = 'locprep'; continue; }
     if (QUESTION.has(w) || pos === 'question') { x.k = 'q'; continue; }
@@ -263,7 +277,7 @@ function semOf(x, T) {
   if (hasW(CAUSES)) return 'cause';
   if (x.k === 'subj' || TONIC.has(w) || x.k === 'person' || (e && e.category === 'people' && e.pos !== 'pronoun')) return 'person';
   if (x.k === 'pron' && (w === 'tutti' || w === 'tutte')) return 'person';
-  if (hasW(ANIMALS) || (e && (e.tags || []).includes('animale'))) return 'person';
+  if (hasW(ANIMALS) || (e && (e.category === 'animals' || (e.tags || []).includes('animale')))) return 'person';
   if (x.k === 'unk' && x.proper) return 'person';
   if (MULTI_PLACES.includes(lemma) || hasW(PLACES) || (e && (e.tags || []).some(tg => tg === 'luogo' || tg === 'posto'))) return 'place';
   if (hasW(UTENSILS)) return 'utensil';
@@ -305,6 +319,8 @@ function nounPhrase(T, i, { afterPrep = false } = {}) {
   let head = null;
   for (const x of toks) if (['noun', 'person', 'subj', 'pron', 'unk', 'q'].includes(x.k)) head = x;
   if (!head) for (const x of toks) if (x.k === 'num') head = x;
+  // a determiner that is a pronoun entry ending the phrase is its head ("il mio", "Nessuno mi ascolta")
+  if (!head && toks[toks.length - 1].k === 'det' && toks[toks.length - 1].pos === 'pronoun') head = toks[toks.length - 1];
   const adjOnly = !head;
   if (!head) head = toks[toks.length - 1];
   let number = head.f && head.f.number ? head.f.number : null;
@@ -389,6 +405,14 @@ function phrases(T) {
       i++; continue;
     }
     if (x.k === 'prep' || x.k === 'locprep') {
+      // preposition + time/place adverb closing the phrase: "fino a domani", "da qui", "per sempre"
+      let a = i + 1;
+      if (x.k === 'locprep' && T[a] && T[a].k === 'prep' && ['a', 'di', 'da'].includes(T[a].base)) a++;
+      const adv = T[a];
+      if (adv && adv.k === 'adv' && (ADV_TIME.has(adv.w) || ADV_PLACE.has(adv.w)) &&
+        !(T[a + 1] && (NP_START.has(T[a + 1].k) || T[a + 1].k === 'prep' || T[a + 1].k === 'locprep'))) {
+        P.push({ type: 'ADV', from: i, to: a, tok: adv }); i = a + 1; continue;
+      }
       const pp = prepPhrase(T, i);
       if (pp) { P.push(pp); i = pp.to + 1; continue; }
       if (x.k === 'locprep') { P.push({ type: 'ADV', from: i, to: i, tok: x }); i++; continue; }
@@ -417,7 +441,7 @@ function phrases(T) {
 function prepPhrase(T, i) {
   const x = T[i];
   let j = i + 1;
-  let base = x.k === 'prep' ? x.base : x.w;
+  let base = x.k === 'prep' ? x.base : x.base || x.w;
   // "vicino al letto", "fuori dalla stanza", "prima di cena", "insieme alla mamma", "dopo la visita"
   if (x.k === 'locprep' && T[j] && T[j].k === 'prep' && ['a', 'di', 'da', 'con'].includes(T[j].base)) j++;
   const y = T[j];
@@ -447,6 +471,10 @@ function ppRole(pp, ctx) {
   if (TIME_PREP.has(base)) return 'CTe';
   if (base === 'verso') return sem === 'time' ? 'CTe' : 'CL';
   if (base === 'insieme') return sem === 'person' ? 'CC' : 'CM';
+  if (base === 'fino a') return sem === 'time' ? 'CTe' : 'CL';
+  if (base === 'in mezzo a') return 'CL';
+  if (base === 'a causa di') return 'CCa';
+  if (base === 'per mezzo di') return 'CM';
   if (LOC_PREP.has(base)) return 'CL';
   if (base === 'senza' || base === 'contro' || base === 'tranne') return 'C';
   switch (base) {
@@ -475,10 +503,10 @@ function ppRole(pp, ctx) {
       if (sem === 'vehicle') return 'CM';
       if (sem === 'time') return 'CTe';
       if (sem === 'manner' || (bare && w === 'braccio')) return 'CMo';
-      if (sem === 'place' || sem === 'body' || sem === 'thing') return 'CL';
+      if (sem === 'place' || sem === 'body' || sem === 'thing' || sem === 'utensil') return 'CL'; // "nel bicchiere"
       return 'C';
     case 'su':
-      if (sem === 'place' || sem === 'body' || sem === 'thing' || sem === 'vehicle') return 'CL';
+      if (sem === 'place' || sem === 'body' || sem === 'thing' || sem === 'vehicle' || sem === 'utensil') return 'CL';
       return 'C';
     case 'con':
       if (sem === 'person') return 'CC';
@@ -507,6 +535,7 @@ function endsNominal(p, T) {
 const MULTI_ADV = Object.assign(Object.create(null), {
   'tra poco': 'CTe', 'fra poco': 'CTe', "l'altro ieri": 'CTe', 'di nuovo': 'CMo', 'così così': 'CMo', 'piano piano': 'CMo',
   'in fretta': 'CMo', 'di corsa': 'CMo', 'a casa': 'CL', 'a letto': 'CL',
+  'a piedi': 'CM', 'a destra': 'CL', 'a sinistra': 'CL', 'in mezzo': 'CL', 'in avanti': 'CL', "all'indietro": 'CL',
 });
 
 function advRole(x, isQuestion) {
@@ -573,8 +602,11 @@ export function analyzeRoles(tokens, { byId } = {}) {
     const last = Q[Q.length - 1];
     if ((p.type === 'CONJ' && COORD.has(p.tok.w)) || p.type === 'COMMA') {
       const nx = P[k + 1];
-      if (last && nx && nx.type === 'NP' && (last.type === 'NP' || last.type === 'PP') && !nx.adjOnly &&
-        !(last.type === 'NP' && last.adjOnly)) {
+      // two adjectives ("è rossa e blu", "una maglietta bianca e rossa") join like two noun phrases
+      const adjPair = last && nx && nx.type === 'NP' && nx.adjOnly && T[nx.to].k === 'adj' &&
+        (last.type === 'NP' || last.type === 'PP') && T[last.to].k === 'adj';
+      if (last && nx && nx.type === 'NP' && (last.type === 'NP' || last.type === 'PP') &&
+        ((!nx.adjOnly && !(last.type === 'NP' && last.adjOnly)) || adjPair)) {
         const after = P[k + 2];
         const opensClause = after && after.type === 'VG' && Q.some(q => q.type === 'VG' && q.from > lastBoundary(Q));
         // a comma joins only inside a list that goes on ("la pasta, la carne e la frutta")
@@ -583,10 +615,12 @@ export function analyzeRoles(tokens, { byId } = {}) {
           const target = last.type === 'PP' ? last.np : last;
           last.to = nx.to;
           if (last.type === 'PP') last.np = { ...last.np, to: nx.to };
-          const persons = [target.person, nx.person];
-          target.number = 'pl';
-          target.person = Math.min(...persons);
-          target.coordinated = true;
+          if (!adjPair) { // two adjectives keep the number of their noun
+            const persons = [target.person, nx.person];
+            target.number = 'pl';
+            target.person = Math.min(...persons);
+            target.coordinated = true;
+          }
           k++;
           continue;
         }

@@ -37,6 +37,8 @@ js/notebook/templates.js    board templates ("Ho bisogno di…", "Come mi sento"
 js/notebook/board.js        "Tabella" page: grid view + edit mode, phrase grammar, shared cell builders
 js/notebook/pain-page.js    "Scala del dolore" page: 0–10 scale, diary, 24 h chart, print helpers
 js/notebook/dictionary.js   "Dizionario dei simboli": full-screen list + legend + print
+js/notebook/info.js         "Informazioni": full-screen page (sources, design references, symbols, font, privacy) + print
+js/notebook/info-content.js its content as pure data (only sources really consulted; design references kept apart)
 js/symbols/pain.js          pain faces (PAIN_FACES, painFace): not words, not in the registry
 js/symbols/base.js          shared (exists): wrapper attrs, escapeXml, POS list
 js/symbols/kit.js           kit agent: shared drawing helpers (people, faces, hands, arrows…)
@@ -92,12 +94,15 @@ Each category module does `export default [ ...entries ]`.
   synonyms: ['puntura'],     // optional extra lemmas (same pos, same inflection rules) that map to this symbol
   tags: ['ospedale'],        // optional search keywords (no inflection)
   noSymbol: false,           // optional: function words that render as text only by default
+  colorWord: true,           // only colour adjectives (describe.js: rosso, blu…): may use literal hex fills
 }
 ```
 
 Rules for drawers:
 * Keep drawings inside ~6..94 on both axes. Uniform stroke (inherited 3.5). No colour
-  (the app is black & white; only render.js adds red negation and POS tints).
+  (the app is black & white; only render.js adds red negation and POS tints). The one exception:
+  colour words (`colorWord: true`) fill their shape with a literal hex colour, outlines stay black;
+  `registry.validate()` rejects any other colour and the integration test checks the renderer keeps it.
 * Never put `<svg>`, `<title>`, `id=` attributes, `<style>`, `<script>`, `xlink`, `<text>` with
   long words (single letters/digits/"?" are fine) inside symbols.
 * Draw **concepts a 4–10 year-old recognises**: simple, bold, few details, consistent figures.
@@ -162,6 +167,13 @@ Behaviour:
 * Twin verb entries sharing a lemma (verbs/`sentire` = hear, feelings/`sentirsi` = feel,
   `reflexive: true`): the reflexive one wins after a clitic of the verb's own person
   ("mi sento male"), the plain one otherwise (rule R14 in `it.js`).
+* Other context rules (all in `rank()` in `it.js`, each with a one-line comment): a noun/verb
+  homograph opening a clause before an article or preposition is the verb (R15: "Gioco con la palla",
+  "Porti il libro?", "Papà porta i regali"; R18 for other persons: "Partite domani?", "Che cosa fate?");
+  after a finite essere an adjective beats an infinitive or noun ("le medicine sono amare", "lei è
+  sorpresa", R16); right after a noun, once the clause has its verb, an agreeing adjective beats a verb
+  ("Ho una maglietta sporca", R17); after an article a noun beats an adjective form ("le sorprese")
+  and the article's gender picks the reading ("la dentista" → f, R1c/R1d).
 * Possessives (`mio tuo suo nostro`, people.js) are `pos: 'pronoun'` with `forms`, so they
   agree like adjectives and are re-agreed by the popover's plural rewrite.
 
@@ -178,7 +190,10 @@ Rule-based: verb group (non + clitics + aux + verb + linked infinitive) → PV, 
 essere + noun/adjective; subject = agreeing noun phrase before the verb (after it for
 intransitive/dative verbs: "mi piace il gelato"); CO = noun phrase after a transitive verb;
 prepositional phrases by preposition + head meaning (registry category/tags + small word lists
-for places, times, vehicles, causes, manner); unclear → generic C. Setting `logicalAnalysis`
+for places, times, vehicles, causes, manner; animals count as persons for "con il cane"); prepositional
+locutions ("davanti a", "insieme a", "fino a", "in mezzo a", "a causa di", "per mezzo di", "attraverso")
+open one phrase with their noun phrase, and a preposition + time/place adverb is one phrase ("fino a
+domani", "da qui"); unclear → generic C. Setting `logicalAnalysis`
 (default off): CSS groups each phrase's cells in a `.role-group` (cells + `.role-mark` bracket
 with a text label) so the brackets wrap with the cells.
 
