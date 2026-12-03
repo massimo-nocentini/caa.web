@@ -62,7 +62,9 @@ ARASAAC, PCS o altri insiemi di simboli).
 Pensato per un contesto sanitario: **nessun dato lascia il dispositivo**. I quaderni sono salvati
 nel browser, in **IndexedDB** (con una copia di riserva nel `localStorage`); non ci sono server,
 account, statistiche, font o librerie esterne (una Content-Security-Policy blocca qualsiasi
-richiesta verso altri siti).
+richiesta verso altri siti). Il carattere **Google Sans Flex** (SIL Open Font License 1.1,
+`fonts/OFL.txt`) è incluso nell'app, non scaricato da Google, con l'asse di arrotondamento
+al massimo per un aspetto più morbido.
 
 Il quaderno chiede al browser di **proteggere i dati** (*persistent storage*), così non vengono
 cancellati quando lo spazio sul dispositivo finisce. Chrome ed Edge decidono da soli, Firefox lo

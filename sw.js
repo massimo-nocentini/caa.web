@@ -1,6 +1,6 @@
 // Service worker: offline support for the ward tablet.
 // HTML → network-first (fresh app when online, cached copy offline);
-// JS / CSS / icons / manifest → cache-first. The cache name is versioned:
+// JS / CSS / fonts / icons / manifest → cache-first. The cache name is versioned:
 // the deploy workflow replaces __BUILD__ with the commit hash, so every
 // deploy gets a fresh cache and old caches are deleted on activate.
 const VERSION = '__BUILD__';
@@ -11,6 +11,8 @@ const CORE = [
   'index.html',
   'manifest.webmanifest',
   'css/app.css',
+  'fonts/google-sans-flex-latin.woff2',
+  'fonts/google-sans-flex-latin-ext.woff2',
   'icons/icon.svg',
   'icons/icon-192.png',
   'icons/icon-512.png',
