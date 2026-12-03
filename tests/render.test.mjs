@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { Resvg } from '@resvg/resvg-js';
 import {
   renderSymbol, renderUnknown, renderNumber, POS_COLORS, NEG_RED, VIEW,
-  wantsPlural, wantsTense, wantsNegation,
+  wantsPlural, wantsTense, wantsNegation, symbolAssetKey, symbolAssetUrl,
 } from '../js/render/symbol.js';
 import { POS } from '../js/symbols/base.js';
 
@@ -19,7 +19,7 @@ function rasterOk(svg) {
   assert.ok(png.length > 100);
 }
 
-test('basic symbol: full svg with enlarged viewBox, title and line-art attributes', () => {
+test('basic symbol: full svg with enlarged viewBox, title and handwritten WebP image', () => {
   const s = renderSymbol(ball);
   assert.match(s, /^<svg xmlns="http:\/\/www\.w3\.org\/2000\/svg"/);
   assert.ok(s.includes(`viewBox="${VIEW.x} ${VIEW.y} ${VIEW.w} ${VIEW.h}"`));
@@ -27,13 +27,16 @@ test('basic symbol: full svg with enlarged viewBox, title and line-art attribute
   assert.ok(s.includes('stroke="currentColor"'));
   assert.ok(s.includes('<title>palla</title>'));
   assert.ok(s.includes('width="100" height="100"'));
-  assert.equal(count(s, ball.svg), 1);
+  assert.equal(count(s, 'href="assets/symbols/palla.webp"'), 1);
+  assert.equal(symbolAssetKey(ball), 'palla');
+  assert.equal(symbolAssetKey(ball, { when: { gender: 'f', number: 'pl' } }), 'palla__gender_f__number_pl');
+  assert.equal(symbolAssetUrl(ball), 'assets/symbols/palla.webp');
   rasterOk(s);
 });
 
 test('options: size, null size, empty title is decorative, title is escaped', () => {
   assert.ok(renderSymbol(ball, {}, { size: 48 }).includes('width="48" height="48"'));
-  assert.ok(!/ width=/.test(renderSymbol(ball, {}, { size: null })));
+  assert.ok(!/^<svg[^>]* width=/.test(renderSymbol(ball, {}, { size: null })));
   const deco = renderSymbol(ball, {}, { title: '' });
   assert.ok(deco.includes('aria-hidden="true"') && !deco.includes('<title>'));
   const evil = renderSymbol(ball, {}, { title: '<b>"x" & y</b>' });
@@ -41,11 +44,11 @@ test('options: size, null size, empty title is decorative, title is escaped', ()
   assert.ok(!evil.includes('<b>'));
 });
 
-test('plural: two overlapped copies (back, white halo, front) for countable nouns/persons only', () => {
+test('plural: two overlapped copies (back and front with halo class) for countable nouns/persons only', () => {
   const s = renderSymbol(ball, { number: 'pl' });
   assert.ok(s.includes('m-plural') && s.includes('is-pl'));
-  assert.equal(count(s, ball.svg), 3, 'back copy + halo + front copy');
-  assert.ok(s.includes('stroke="#fff"'), 'halo masks the back copy');
+  assert.ok(s.includes('m-plural-back') && s.includes('m-plural-front'));
+  assert.equal(count(s, 'href="assets/symbols/palla.webp"'), 2, 'back copy + front copy');
   rasterOk(s);
   assert.ok(renderSymbol({ ...ball, pos: 'person' }, { number: 'pl' }).includes('m-plural'));
   assert.ok(!renderSymbol(water, { number: 'pl' }).includes('m-plural'), 'mass noun');

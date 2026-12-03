@@ -1,7 +1,27 @@
-// Symbol renderer: wraps a symbol entry's inner markup into a standalone <svg>
+// Symbol renderer: wraps a symbol entry's handwritten WebP drawing into a standalone <svg>
 // and draws the grammar markers around/over it (plural, tense, negation).
 // Pure string functions: safe to import from Node and from the browser.
-import { SYMBOL_ATTRS, STROKE, escapeXml } from '../symbols/base.js';
+import { SYMBOL_ATTRS, escapeXml } from '../symbols/base.js';
+
+/** Default directory of the handwritten 256×256 transparent WebP symbols. */
+export const SYMBOL_ASSET_BASE = 'assets/symbols';
+
+/**
+ * Deterministic asset key for a symbol entry (and optional gender/number variant).
+ * Matches the filenames in `assets/symbols/<key>.webp`.
+ */
+export function symbolAssetKey(entry, variant = null) {
+  if (!entry || !entry.id) return '';
+  if (!variant || !variant.when) return entry.id;
+  const suffix = Object.keys(variant.when).sort().map(k => `${k}_${variant.when[k]}`).join('__');
+  return suffix ? `${entry.id}__${suffix}` : entry.id;
+}
+
+/** Relative URL for a symbol entry (and optional variant) handwritten WebP asset. */
+export function symbolAssetUrl(entry, variant = null, base = SYMBOL_ASSET_BASE) {
+  const key = symbolAssetKey(entry, variant);
+  return key ? `${base}/${key}.webp` : '';
+}
 
 /** Red used for negation (the only strong colour inside symbols). */
 export const NEG_RED = '#d62828';
@@ -74,16 +94,18 @@ export function wantsNegation(entry, features = {}) {
   return !!features.negated && !(entry && entry.pos === 'neg');
 }
 
-/** Two overlapped reduced copies; the front copy gets a white knock-out halo. */
-function pluralBody(inner) {
-  const sw = (STROKE / PL_SCALE).toFixed(2);
-  const halo = (STROKE * 3.2 / PL_SCALE).toFixed(2);
+/** Handwritten 256×256 WebP image aligned to the -6..106 padded coordinate box. */
+function symbolImage(href) {
+  if (!href) return '';
+  return `<image class="sym-img" href="${escapeXml(href)}" x="-6" y="-6" width="112" height="112" preserveAspectRatio="xMidYMid meet"/>`;
+}
+
+/** Two overlapped reduced copies; CSS applies a crisp white sticker halo to `.m-plural-front`. */
+function pluralBody(img) {
   const at = p => `translate(${p.x} ${p.y}) scale(${PL_SCALE})`;
   return `<g class="m-plural">` +
-    `<g transform="${at(PL_BACK)}" stroke-width="${sw}">${inner}</g>` +
-    // Halo: same drawing, thick white stroke + white fill, hides the back copy behind the front one.
-    `<g transform="${at(PL_FRONT)}" stroke-width="${halo}" color="#fff" stroke="#fff" fill="#fff">${inner}</g>` +
-    `<g transform="${at(PL_FRONT)}" stroke-width="${sw}">${inner}</g>` +
+    `<g class="m-plural-back" transform="${at(PL_BACK)}">${img}</g>` +
+    `<g class="m-plural-front" transform="${at(PL_FRONT)}">${img}</g>` +
     `</g>`;
 }
 
@@ -129,18 +151,19 @@ function wrap(body, { size = 100, title = '', classes = [] } = {}) {
  * @returns {string} a complete <svg> element
  */
 export function renderSymbol(entry, features = {}, opts = {}) {
-  const { size = 100, posColor = false, markers = true } = opts;
+  const { size = 100, posColor = false, markers = true, assetBase = SYMBOL_ASSET_BASE } = opts;
   const title = opts.title === undefined ? (entry && entry.lemma) || '' : opts.title;
   const f = features || {};
   const variant = pickVariant(entry, f);
-  const inner = (variant ? variant.svg : entry && entry.svg) || '';
+  const href = symbolAssetUrl(entry, variant, assetBase);
+  const img = symbolImage(href);
   const classes = [];
   const plural = markers && wantsPlural(entry, f) && !(variant && variant.plural === 'drawn');
   const tense = markers ? wantsTense(entry, f) : null;
   const neg = markers && wantsNegation(entry, f);
 
   let body = posColor && entry ? posBackground(entry.pos) : '';
-  body += plural ? pluralBody(inner) : `<g class="m-base">${inner}</g>`;
+  body += plural ? pluralBody(img) : `<g class="m-base">${img}</g>`;
   if (plural) classes.push('is-pl');
   if (tense) { body += tenseArrow(tense); classes.push(`is-${tense}`); }
   if (neg) { body += negationBar(); classes.push('is-neg'); }

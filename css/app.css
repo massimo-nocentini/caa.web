@@ -226,6 +226,10 @@ button.cell:hover { background: rgba(43, 106, 137, .07); border-color: rgba(43, 
 .poscolor button.cell[class*="pos-"]:hover { filter: brightness(.97); }
 .cell-sym { display: block; width: var(--sym); height: var(--sym); color: #000; }
 .cell-sym svg { display: block; width: 100%; height: 100%; }
+.sym .m-plural-front {
+  filter: drop-shadow(2px 0 0 #fff) drop-shadow(-2px 0 0 #fff) drop-shadow(0 2px 0 #fff) drop-shadow(0 -2px 0 #fff)
+          drop-shadow(1.4px 1.4px 0 #fff) drop-shadow(-1.4px -1.4px 0 #fff) drop-shadow(1.4px -1.4px 0 #fff) drop-shadow(-1.4px 1.4px 0 #fff);
+}
 .cell.is-text .cell-sym, .cell.is-punct .cell-sym { width: 0; }
 .cell.is-text { padding-left: 4px; padding-right: 4px; }
 .cell.is-function .cell-word { font-weight: 500; color: var(--ink-2); }

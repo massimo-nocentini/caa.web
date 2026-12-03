@@ -6,7 +6,7 @@
 // The scale builders are shared with child mode and the print view.
 // A communication aid, not a clinical instrument: the page always says so.
 import { PAIN_FACES, painFace } from '../symbols/pain.js';
-import { SYMBOL_ATTRS } from '../symbols/base.js';
+import { SYMBOL_ASSET_BASE } from '../render/symbol.js';
 import { icon } from './icons.js';
 import { messageBanner, showMessage } from './dom.js';
 
@@ -17,7 +17,8 @@ const LIST_MAX = 60;
 /** The face drawing (decorative: the button or row carries the words). */
 export function faceSvg(value, cls = 'pain-face-svg') {
   const f = painFace(value);
-  return `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" viewBox="0 0 100 100" ${SYMBOL_ATTRS} aria-hidden="true" focusable="false">${f.svg}</svg>`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" class="${cls}" viewBox="-6 -6 112 112" aria-hidden="true" focusable="false">` +
+    `<image class="sym-img" href="${SYMBOL_ASSET_BASE}/pain_${f.value}.webp" x="-6" y="-6" width="112" height="112" preserveAspectRatio="xMidYMid meet"/></svg>`;
 }
 
 export const PAIN_HINT = 'Tocca un numero: la frase compare qui.';

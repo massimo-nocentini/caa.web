@@ -4,9 +4,12 @@
 // or a sample-notebook word with no symbol.
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
 import { ALL, BY_ID, CATEGORIES, validate } from '../js/symbols/registry.js';
+import { PAIN_FACES } from '../js/symbols/pain.js';
 import { buildLexicon } from '../js/grammar/it.js';
-import { renderSymbol, NEG_RED } from '../js/render/symbol.js';
+import { renderSymbol, NEG_RED, symbolAssetKey } from '../js/render/symbol.js';
 import { buildCells } from '../js/notebook/cells.js';
 import { SAMPLE_PAGES } from '../js/notebook/store.js';
 
@@ -75,7 +78,7 @@ test('registry: no symbol draws its own grammar markers or colours (colour words
   }
 });
 
-test('colour words: only adjectives of colour carry colour, and the renderer keeps it', () => {
+test('colour words: only adjectives of colour carry colour, and their assets exist', () => {
   const colourWords = ALL.filter(e => e.colorWord === true);
   assert.ok(colourWords.length >= 10, `expected the colour words, got ${colourWords.length}`);
   for (const e of colourWords) {
@@ -85,7 +88,7 @@ test('colour words: only adjectives of colour carry colour, and the renderer kee
     if (!['bianco', 'nero'].includes(e.id)) assert.ok(own.length > 0, `${e.id}: no colour in its drawing`);
     for (const features of [{}, { gender: 'f', number: 'pl' }]) {
       const out = renderSymbol(e, features, { posColor: true });
-      for (const c of own) assert.ok(out.includes(c), `${e.id}: renderer dropped ${c}`);
+      assert.ok(out.includes(`assets/symbols/${e.id}.webp`), `${e.id}: renderer missing WebP asset`);
     }
   }
   // every other symbol renders black & white: only the renderer's own colours appear
@@ -96,6 +99,21 @@ test('colour words: only adjectives of colour carry colour, and the renderer kee
     const extra = hexColours(out).filter(c => !RENDERER.has(c.toLowerCase()));
     assert.deepEqual(extra, [], `${e.id}: renders colour ${extra.join(',')}`);
   }
+});
+
+test('handwritten WebP assets: every entry, variant and pain face has a valid WebP file on disk', () => {
+  const symDir = path.resolve(path.dirname(new URL(import.meta.url).pathname), '..', 'assets/symbols');
+  const missing = [];
+  const check = key => {
+    const p = path.join(symDir, `${key}.webp`);
+    if (!fs.existsSync(p) || fs.statSync(p).size < 200) missing.push(key);
+  };
+  for (const e of ALL) {
+    check(symbolAssetKey(e));
+    for (const v of (e.variants || [])) check(symbolAssetKey(e, v));
+  }
+  for (const f of PAIN_FACES) check(`pain_${f.value}`);
+  assert.deepEqual(missing, []);
 });
 
 // ------------------------------------------------------------ lexicon

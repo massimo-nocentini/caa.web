@@ -42,8 +42,11 @@ js/notebook/info-content.js its content as pure data (only sources really consul
 js/symbols/pain.js          pain faces (PAIN_FACES, painFace): not words, not in the registry
 js/symbols/base.js          shared (exists): wrapper attrs, escapeXml, POS list
 js/symbols/kit.js           kit agent: shared drawing helpers (people, faces, hands, arrows…)
-js/symbols/<category>.js    one symbol agent per category
+js/symbols/<category>.js    one symbol agent per category (source SVG geometry + linguistic metadata)
 js/symbols/registry.js      shared (exists): imports all categories, validates, exports ALL
+assets/symbols/<key>.webp   flat handwritten felt-tip marker 256×256 transparent WebP assets (1,120 files)
+tools/export-svg-rgba.mjs   exports padded (-6..106) 512×512 transparent RGBA PNGs from source SVGs
+tools/render-handwritten.py renders deterministic flat handwritten marker WebPs into assets/symbols/
 tools/sheet.mjs             shared (exists): PNG contact sheets (pure Node, resvg)
 tests/*.test.mjs            node:test tests (grammar, registry, render, store, ui);
                             integration.test.mjs = real registry + grammar + renderer + coverage;
